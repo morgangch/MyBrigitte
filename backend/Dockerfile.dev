@@ -1,7 +1,7 @@
 # Toolchain, dependency sources and workspace sources only: compilation happens
 # at runtime in the cached target volume, so source edits never invalidate a
 # dependency build.
-FROM rust:1.99-bookworm
+FROM rust:1.100-bookworm
 WORKDIR /app
 # Fetch with stub targets so this layer changes only with the manifests.
 COPY Cargo.toml Cargo.lock ./
