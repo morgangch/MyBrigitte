@@ -1,4 +1,4 @@
-use std::env;
+use std::{env, fmt};
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -7,12 +7,24 @@ pub struct Config {
     pub jwt_secret: String,
     pub microsoft: Option<MicrosoftConfig>,
 }
-#[derive(Clone, Debug)]
+
+#[derive(Clone)]
 pub struct MicrosoftConfig {
     pub client_id: String,
     pub client_secret: String,
     pub tenant_id: String,
     pub redirect_uri: String,
+}
+
+impl fmt::Debug for MicrosoftConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MicrosoftConfig")
+            .field("client_id", &self.client_id)
+            .field("client_secret", &"***")
+            .field("tenant_id", &self.tenant_id)
+            .field("redirect_uri", &self.redirect_uri)
+            .finish()
+    }
 }
 
 impl Config {
