@@ -100,4 +100,26 @@ mod tests {
         assert!(!output.contains("super-secret-value"));
         assert!(output.contains("client-123"));
     }
+
+    fn some(value: &str) -> Option<String> {
+        Some(value.to_string())
+    }
+
+    #[test]
+    fn complete_microsoft_settings_enable_the_sign_in() {
+        let config =
+            MicrosoftConfig::from_parts(some("id"), some("secret"), some("tenant"), some("uri"));
+        assert!(config.is_some());
+    }
+
+    #[test]
+    fn missing_microsoft_settings_disable_the_sign_in() {
+        assert!(MicrosoftConfig::from_parts(None, None, None, None).is_none());
+    }
+
+    #[test]
+    fn partial_microsoft_settings_disable_the_sign_in() {
+        let config = MicrosoftConfig::from_parts(some("id"), None, some("tenant"), some("uri"));
+        assert!(config.is_none());
+    }
 }
