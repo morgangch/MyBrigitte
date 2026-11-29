@@ -3,7 +3,7 @@ use reqwest::Url;
 use crate::config::MicrosoftConfig;
 
 pub const LOGIN_COOKIE_NAME: &str = "microsoft_login";
-const LOGIN_COOKIE_PATH: &str = "/auth/microsoft";
+const LOGIN_COOKIE_PATH: &str = "/api/auth/microsoft";
 const LOGIN_COOKIE_MAX_AGE_SECONDS: u32 = 600;
 
 pub fn login_cookie(state: &str, nonce: &str) -> String {
@@ -88,7 +88,7 @@ mod tests {
         assert!(cookie.contains("Secure"));
         assert!(cookie.contains("SameSite=Lax"));
         assert!(!cookie.contains("SameSite=Strict"));
-        assert!(cookie.contains("Path=/auth/microsoft"));
+        assert!(cookie.contains("Path=/api/auth/microsoft"));
         assert!(cookie.contains("Max-Age=600"));
     }
 }
