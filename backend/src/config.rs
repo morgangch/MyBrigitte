@@ -46,12 +46,37 @@ impl Config {
 
 impl MicrosoftConfig {
     fn from_env() -> Option<Self> {
-        Some(Self {
-            client_id: non_empty_var("MICROSOFT_APP_ID")?,
-            client_secret: non_empty_var("MICROSOFT_SECRET")?,
-            tenant_id: non_empty_var("MICROSOFT_TENANT_ID")?,
-            redirect_uri: non_empty_var("MICROSOFT_REDIRECT_URI")?,
-        })
+        Self::from_parts(
+            non_empty_var("MICROSOFT_APP_ID"),
+            non_empty_var("MICROSOFT_SECRET"),
+            non_empty_var("MICROSOFT_TENANT_ID"),
+            non_empty_var("MICROSOFT_REDIRECT_URI"),
+        )
+    }
+
+    fn from_parts(
+        client_id: Option<String>,
+        client_secret: Option<String>,
+        tenant_id: Option<String>,
+        redirect_uri: Option<String>,
+    ) -> Option<Self> {
+        match (client_id, client_secret, tenant_id, redirect_uri) {
+            (Some(client_id), Some(client_secret), Some(tenant_id), Some(redirect_uri)) => {
+                Some(Self {
+                    client_id,
+                    client_secret,
+                    tenant_id,
+                    redirect_uri,
+                })
+            }
+            (None, None, None, None) => None,
+            _ => {
+                eprintln!(
+                    "Microsoft sign-in disabled: set all four MICROSOFT_* variables to enable it"
+                );
+                None
+            }
+        }
     }
 }
 
