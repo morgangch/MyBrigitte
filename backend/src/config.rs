@@ -58,3 +58,21 @@ impl MicrosoftConfig {
 fn non_empty_var(name: &str) -> Option<String> {
     env::var(name).ok().filter(|value| !value.is_empty())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn microsoft_config_debug_hides_the_client_secret() {
+        let config = MicrosoftConfig {
+            client_id: "client-123".to_string(),
+            client_secret: "super-secret-value".to_string(),
+            tenant_id: "tenant-456".to_string(),
+            redirect_uri: "http://localhost:3001/auth/microsoft/callback".to_string(),
+        };
+        let output = format!("{config:?}");
+        assert!(!output.contains("super-secret-value"));
+        assert!(output.contains("client-123"));
+    }
+}
