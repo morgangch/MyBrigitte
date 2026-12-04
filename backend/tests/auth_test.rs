@@ -255,3 +255,112 @@ async fn logout_with_an_unknown_token_is_not_an_error() {
     let result = backend::services::auth::logout(&db, "unknown-token").await;
     assert!(result.is_ok());
 }
+
+// POST /me/password, against the test database.
+
+async fn access_token(db: &sea_orm::DatabaseConnection, email: &str, password: &str) -> String {
+    let body = serde_json::json!({ "email": email, "password": password });
+    let (_, json) = common::call(db, "POST", "/auth/login", None, Some(body)).await;
+    json["access_token"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn change_password_sets_a_first_password_without_the_current_one() {
+    let Some(db) = common::test_db().await else {
+        return;
+    };
+    let user = common::insert_user(
+        &db,
+        backend::entity::user::Role::Employee,
+        None,
+        "Ada",
+        "Lovelace",
+    )
+    .await;
+    let token = common::token_for(&user);
+
+    let body = serde_json::json!({ "new_password": "first strong password" });
+    let (status, _) = common::call(&db, "POST", "/me/password", Some(&token), Some(body)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let login = serde_json::json!({ "email": user.email, "password": "first strong password" });
+    let (status, _) = common::call(&db, "POST", "/auth/login", None, Some(login)).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn change_password_replaces_the_old_one() {
+    let Some(db) = common::test_db().await else {
+        return;
+    };
+    let email = user_with_password(&db, "correct horse battery").await;
+    let token = access_token(&db, &email, "correct horse battery").await;
+
+    let body = serde_json::json!({
+        "current_password": "correct horse battery",
+        "new_password": "brand new strong password",
+    });
+    let (status, _) = common::call(&db, "POST", "/me/password", Some(&token), Some(body)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let old = serde_json::json!({ "email": email, "password": "correct horse battery" });
+    let (status, _) = common::call(&db, "POST", "/auth/login", None, Some(old)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let new = serde_json::json!({ "email": email, "password": "brand new strong password" });
+    let (status, _) = common::call(&db, "POST", "/auth/login", None, Some(new)).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn change_password_rejects_a_wrong_or_missing_current_password() {
+    let Some(db) = common::test_db().await else {
+        return;
+    };
+    let email = user_with_password(&db, "correct horse battery").await;
+    let token = access_token(&db, &email, "correct horse battery").await;
+
+    let wrong = serde_json::json!({
+        "current_password": "not the right one",
+        "new_password": "brand new strong password",
+    });
+    let (status, json) = common::call(&db, "POST", "/me/password", Some(&token), Some(wrong)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["code"], "validation_failed");
+    assert_eq!(json["error"]["fields"]["current_password"], "incorrect");
+
+    let missing = serde_json::json!({ "new_password": "brand new strong password" });
+    let (status, json) =
+        common::call(&db, "POST", "/me/password", Some(&token), Some(missing)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["fields"]["current_password"], "required");
+}
+
+#[tokio::test]
+async fn change_password_rejects_a_new_password_under_twelve_characters() {
+    let Some(db) = common::test_db().await else {
+        return;
+    };
+    let user = common::insert_user(
+        &db,
+        backend::entity::user::Role::Employee,
+        None,
+        "Ada",
+        "Lovelace",
+    )
+    .await;
+    let token = common::token_for(&user);
+
+    let body = serde_json::json!({ "new_password": "short" });
+    let (status, json) = common::call(&db, "POST", "/me/password", Some(&token), Some(body)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["fields"]["new_password"], "too short");
+}
+
+#[tokio::test]
+async fn change_password_without_token_is_unauthorized() {
+    let body = serde_json::json!({ "new_password": "first strong password" });
+    let (status, json) = common::call_without_db("POST", "/me/password", None, Some(body)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(json["error"]["code"], "unauthenticated");
+}
