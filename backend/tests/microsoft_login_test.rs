@@ -24,7 +24,7 @@ fn state_with_microsoft() -> AppState {
 
 async fn get_login(state: AppState) -> Response {
     let request = Request::builder()
-        .uri("/auth/microsoft/login")
+        .uri("/auth/microsoft")
         .body(Body::empty())
         .unwrap();
     create_app()
