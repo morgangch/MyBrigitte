@@ -1,11 +1,16 @@
+use std::collections::HashMap;
+
 use chrono::Utc;
 
-use sea_orm::{DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait, sea_query::Expr};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue::Set, DatabaseConnection, EntityTrait, IntoActiveModel,
+    QueryFilter, TransactionTrait, prelude::Uuid, sea_query::Expr,
+};
 
 use crate::{
     auth::{
         jwt::create_token,
-        password::{verify_dummy_password, verify_password},
+        password::{hash_password, verify_dummy_password, verify_password},
     },
     entity::user,
     error::ApiError,
@@ -103,4 +108,49 @@ pub async fn logout(db: &DatabaseConnection, token: &str) -> Result<(), ApiError
         auth_session::revoke_session(db, session.id).await?;
     }
     Ok(())
+}
+pub async fn change_password(
+    db: &DatabaseConnection,
+    user_id: Uuid,
+    current_password: Option<&str>,
+    new_password: &str,
+) -> Result<(), ApiError> {
+    let found = user::Entity::find_by_id(user_id)
+        .one(db)
+        .await
+        .map_err(ApiError::from_db)?
+        .filter(|found| found.is_active)
+        .ok_or(ApiError::Unauthorized)?;
+
+    let mut fields = HashMap::new();
+    check_new_password(&mut fields, new_password);
+    if let Some(stored_hash) = &found.password_hash {
+        match current_password {
+            None => {
+                fields.insert("current_password".to_string(), "required".to_string());
+            }
+            Some(current) if !verify_password(current, stored_hash) => {
+                fields.insert("current_password".to_string(), "incorrect".to_string());
+            }
+            Some(_) => {}
+        }
+    }
+    if !fields.is_empty() {
+        return Err(ApiError::ValidationFailed(fields));
+    }
+
+    let new_hash = hash_password(new_password).map_err(|_| ApiError::Internal)?;
+    let mut active_model = found.into_active_model();
+    active_model.password_hash = Set(Some(new_hash));
+    active_model.updated_at = Set(Utc::now().fixed_offset());
+    active_model.update(db).await.map_err(ApiError::from_db)?;
+    Ok(())
+}
+
+pub const MIN_PASSWORD_LENGTH: usize = 12;
+
+fn check_new_password(fields: &mut HashMap<String, String>, new_password: &str) {
+    if new_password.chars().count() < MIN_PASSWORD_LENGTH {
+        fields.insert("new_password".to_string(), "too short".to_string());
+    }
 }
