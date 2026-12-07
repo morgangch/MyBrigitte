@@ -4,7 +4,7 @@ use axum::{
     body::Body,
     http::{
         Request, StatusCode,
-        header::{LOCATION, SET_COOKIE},
+        header::{COOKIE, LOCATION, SET_COOKIE},
     },
     response::Response,
 };
@@ -83,4 +83,70 @@ async fn microsoft_login_sends_the_challenge_of_the_cookie_verifier() {
     let verifier = value.split('.').nth(2).unwrap();
     let challenge = backend::auth::microsoft::code_challenge(verifier);
     assert!(location.contains(&format!("code_challenge={challenge}")));
+}
+
+async fn get_callback(query: &str, cookie: Option<&str>) -> Response {
+    let mut request = Request::builder().uri(format!("/auth/microsoft/callback?{query}"));
+    if let Some(cookie) = cookie {
+        request = request.header(COOKIE, cookie);
+    }
+    create_app()
+        .with_state(state_with_microsoft())
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+}
+
+fn set_cookies(response: &Response) -> Vec<String> {
+    response
+        .headers()
+        .get_all(SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn microsoft_callback_after_a_cancel_redirects_to_login() {
+    let response = get_callback("error=access_denied", None).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(
+        response.headers()[LOCATION],
+        "/login?error=microsoft_cancelled"
+    );
+}
+
+#[tokio::test]
+async fn microsoft_callback_without_its_cookie_is_an_invalid_state() {
+    let response = get_callback("code=abc&state=state-abc", None).await;
+    assert_eq!(
+        response.headers()[LOCATION],
+        "/login?error=microsoft_invalid_state"
+    );
+}
+
+#[tokio::test]
+async fn microsoft_callback_with_another_state_is_rejected() {
+    let cookie = "microsoft_login=state-abc.nonce-xyz.verifier-789";
+    let response = get_callback("code=abc&state=forged-state", Some(cookie)).await;
+    assert_eq!(
+        response.headers()[LOCATION],
+        "/login?error=microsoft_invalid_state"
+    );
+}
+
+#[tokio::test]
+async fn failed_microsoft_callback_clears_its_cookie_and_signs_nobody_in() {
+    let response = get_callback("error=access_denied", None).await;
+    let cookies = set_cookies(&response);
+    assert!(
+        cookies
+            .iter()
+            .any(|cookie| cookie.starts_with("microsoft_login=;"))
+    );
+    assert!(
+        !cookies
+            .iter()
+            .any(|cookie| cookie.starts_with("refresh_token="))
+    );
 }
