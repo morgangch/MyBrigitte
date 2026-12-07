@@ -19,13 +19,15 @@ export default function PunctualityByTeam({ teams }: PunctualityByTeamProps) {
       {rankedTeams.length === 0 && <p className="punctuality-empty">Aucun jour travaillé sur la période.</p>}
       <ul className="punctuality-list">
         {rankedTeams.map(({ team, stats }) => {
-          const rate = Math.round(stats.punctuality_rate ?? 0)
+          const rate = stats.punctuality_rate ?? 0
+          // Arrondi pour l'affichage seulement : comparé arrondi, 94,6 passerait pour 95 et atteindrait l'objectif
+          const displayedRate = Math.round(rate)
           return (
             <li key={team.id} className="punctuality-row">
               <span className="punctuality-team">{team.name}</span>
-              <ProgressBar label={`Ponctualité ${team.name}`} value={rate} />
+              <ProgressBar label={`Ponctualité ${team.name}`} value={displayedRate} />
               <span className={rate < OBJECTIVE_RATE ? 'punctuality-rate punctuality-rate-below' : 'punctuality-rate'}>
-                {rate} %
+                {displayedRate} %
               </span>
             </li>
           )

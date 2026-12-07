@@ -17,6 +17,8 @@ type KpiProps = {
 
 const formatNumber = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 const formatRate = (rate: number | null) => (rate === null ? '—' : `${formatNumber(rate)} %`)
+// L'écart entre deux taux se compte en points (93,4 % − 92,2 % = 1,2 pt), pas en %
+const formatPoints = (points: number | null) => `${formatNumber(Math.abs(points ?? 0))} pt`
 
 // Différence entre deux valeurs qui peuvent être null (rien à mesurer sur la période)
 const difference = (now: number | null, before: number | null) => (now === null || before === null ? null : now - before)
@@ -60,7 +62,7 @@ export default function ReportKpis({ comparison, previousLabel }: ReportKpisProp
         label="Taux de ponctualité"
         value={formatRate(current.punctuality_rate)}
         delta={punctualityDelta}
-        deltaText={`${formatNumber(Math.abs(punctualityDelta ?? 0))} %`}
+        deltaText={formatPoints(punctualityDelta)}
         higherIsBetter
         previousLabel={previousLabel}
       />
@@ -84,7 +86,7 @@ export default function ReportKpis({ comparison, previousLabel }: ReportKpisProp
         label="Taux de présence"
         value={formatRate(current.presence_rate)}
         delta={presenceDelta}
-        deltaText={`${formatNumber(Math.abs(presenceDelta ?? 0))} %`}
+        deltaText={formatPoints(presenceDelta)}
         higherIsBetter
         previousLabel={previousLabel}
       />
