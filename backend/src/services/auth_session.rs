@@ -57,10 +57,7 @@ pub async fn revoke_session<C: ConnectionTrait>(
     session_id: Uuid,
 ) -> Result<bool, ApiError> {
     let result = auth_session::Entity::update_many()
-        .col_expr(
-            auth_session::Column::RevokedAt,
-            Expr::value(Utc::now().fixed_offset()),
-        )
+        .col_expr(auth_session::Column::RevokedAt, Expr::current_timestamp())
         .filter(auth_session::Column::Id.eq(session_id))
         .filter(auth_session::Column::RevokedAt.is_null())
         .exec(db)
@@ -72,10 +69,7 @@ pub async fn revoke_session<C: ConnectionTrait>(
 
 pub async fn revoke_all_sessions(db: &DatabaseConnection, user_id: Uuid) -> Result<(), ApiError> {
     auth_session::Entity::update_many()
-        .col_expr(
-            auth_session::Column::RevokedAt,
-            Expr::value(Utc::now().fixed_offset()),
-        )
+        .col_expr(auth_session::Column::RevokedAt, Expr::current_timestamp())
         .filter(auth_session::Column::UserId.eq(user_id))
         .filter(auth_session::Column::RevokedAt.is_null())
         .exec(db)
