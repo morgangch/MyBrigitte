@@ -15,6 +15,12 @@ pub fn login_cookie(state: &str, nonce: &str, verifier: &str) -> String {
     )
 }
 
+pub fn clear_login_cookie() -> String {
+    format!(
+        "{LOGIN_COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path={LOGIN_COOKIE_PATH}; Max-Age=0"
+    )
+}
+
 pub fn code_challenge(verifier: &str) -> String {
     hash_refresh_token(verifier)
 }
@@ -309,5 +315,13 @@ mod tests {
         let error =
             verify_id_token(&token, &empty_keys(), &test_config(), "nonce-xyz").unwrap_err();
         assert_eq!(error, "unknown Microsoft signing key");
+    }
+
+    #[test]
+    fn cleared_login_cookie_expires_now_on_the_same_path() {
+        let cookie = clear_login_cookie();
+        assert!(cookie.starts_with("microsoft_login=;"));
+        assert!(cookie.contains("Path=/api/auth/microsoft"));
+        assert!(cookie.contains("Max-Age=0"));
     }
 }
