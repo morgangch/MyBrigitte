@@ -12,6 +12,7 @@ Principe : les **entités** (utilisateur, équipe, contrat, pointage) ne contien
 - `worked_minutes` = somme des sessions **fermées** (`end_time` non null). Une session ouverte n'est pas comptée : le front ajoute lui-même le temps en cours.
 - Une session est attribuée au **jour de son début** (heure de Paris), même si elle se termine après minuit.
 - L'`email` d'un utilisateur est l'adresse de son compte Microsoft. La 1re connexion se fait par Microsoft : le compte est relié par email, puis par `issuer` + `subject` (`oauth_identities`), uniquement pour le tenant de l'entreprise.
+Choix assumé : Microsoft déconseille `email` / `preferred_username` pour identifier un compte (non garantis vérifiés, modifiables par un admin du tenant : faille « nOAuth »). Le risque est limité car seul notre tenant est accepté et la liaison n'a lieu qu'à la 1re connexion.
 
 ### Listes
 
@@ -74,7 +75,7 @@ UserRef = { id: uuid, first_name: string, last_name: string }
 | POST | `/auth/refresh` | cookie | `TokenResponse` |
 | POST | `/auth/logout` | cookie | `204` |
 | GET | `/auth/microsoft` | — | `302` vers Microsoft |
-| GET | `/auth/microsoft/callback` | — | `302` vers le front + cookie refresh |
+| GET | `/auth/microsoft/callback` | — | `302` vers `/` + cookie refresh · échec : `302` vers `/login?error=<code>` (`microsoft_cancelled` = annulé par l'utilisateur, `microsoft_invalid_state`, `microsoft_failed`, `microsoft_unknown_account`)
 | **Moi** ||||
 | GET | `/me` | — | `Me` |
 | PATCH | `/me` | `UpdateMe` | `Me` |
