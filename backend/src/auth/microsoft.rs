@@ -104,6 +104,7 @@ pub async fn exchange_code(
     let tokens: MicrosoftTokens = response.json().await.map_err(|error| error.to_string())?;
     Ok(tokens.id_token)
 }
+
 pub async fn fetch_signing_keys(config: &MicrosoftConfig) -> Result<JwkSet, String> {
     let url = format!(
         "https://login.microsoftonline.com/{}/discovery/v2.0/keys",
@@ -118,6 +119,7 @@ pub async fn fetch_signing_keys(config: &MicrosoftConfig) -> Result<JwkSet, Stri
         .await
         .map_err(|error| error.to_string())
 }
+
 #[derive(Debug, Deserialize)]
 pub struct IdTokenClaims {
     pub iss: String,
@@ -261,5 +263,51 @@ mod tests {
         assert!(read_login_cookie(&missing).is_none());
         let extra = headers_with_cookie("microsoft_login=state-abc.nonce-xyz.verifier-789.extra");
         assert!(read_login_cookie(&extra).is_none());
+    }
+
+    fn empty_keys() -> JwkSet {
+        JwkSet { keys: Vec::new() }
+    }
+
+    fn token_with_kid(kid: Option<&str>) -> String {
+        use jsonwebtoken::{EncodingKey, Header, encode};
+
+        let header = Header {
+            kid: kid.map(str::to_string),
+            ..Default::default()
+        };
+        let key =
+            EncodingKey::from_secret(b"secret-de-test-assez-long-pour-hs256-0123456789").unwrap();
+        encode(&header, &serde_json::json!({ "sub": "someone" }), &key).unwrap()
+    }
+
+    #[test]
+    fn issuer_is_the_v2_endpoint_of_the_tenant() {
+        assert_eq!(
+            issuer(&test_config()),
+            "https://login.microsoftonline.com/tenant-456/v2.0"
+        );
+    }
+
+    #[test]
+    fn verify_id_token_rejects_garbage() {
+        let result = verify_id_token("not-a-jwt", &empty_keys(), &test_config(), "nonce-xyz");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn verify_id_token_rejects_a_token_without_key_id() {
+        let token = token_with_kid(None);
+        let error =
+            verify_id_token(&token, &empty_keys(), &test_config(), "nonce-xyz").unwrap_err();
+        assert_eq!(error, "id_token without a key id");
+    }
+
+    #[test]
+    fn verify_id_token_rejects_an_unknown_signing_key() {
+        let token = token_with_kid(Some("unknown"));
+        let error =
+            verify_id_token(&token, &empty_keys(), &test_config(), "nonce-xyz").unwrap_err();
+        assert_eq!(error, "unknown Microsoft signing key");
     }
 }
