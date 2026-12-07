@@ -73,7 +73,7 @@ UserRef = { id: uuid, first_name: string, last_name: string }
 | POST | `/auth/refresh` | cookie | `TokenResponse` |
 | POST | `/auth/logout` | cookie | `204` |
 | GET | `/auth/microsoft` | — | `302` vers Microsoft |
-| GET | `/auth/microsoft/callback` | — | `302` vers le front + cookie refresh |
+| GET | `/auth/microsoft/callback` | — | `302` vers `/` + cookie refresh · échec : `302` vers `/login?error=<code>` (`microsoft_cancelled`, `microsoft_invalid_state`, `microsoft_failed`, `microsoft_unknown_account`) |
 | **Moi** ||||
 | GET | `/me` | — | `Me` |
 | PATCH | `/me` | `UpdateMe` | `Me` |
