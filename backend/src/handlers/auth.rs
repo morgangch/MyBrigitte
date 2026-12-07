@@ -62,6 +62,12 @@ pub async fn login(
     Ok(token_response(tokens))
 }
 
+#[derive(Deserialize)]
+pub struct ChangePasswordRequest {
+    pub current_password: Option<String>,
+    pub new_password: String,
+}
+
 pub async fn refresh(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -93,4 +99,22 @@ fn token_response(tokens: LoginTokens) -> impl IntoResponse {
             "expires_in": ACCESS_TOKEN_DURATION_SECONDS,
         })),
     )
+}
+
+/// `POST /me/password`. Sets a first password, or changes it given the current one.
+pub async fn change_password(
+    user: AuthUser,
+    State(state): State<AppState>,
+    body: Result<Json<ChangePasswordRequest>, JsonRejection>,
+) -> Result<StatusCode, ApiError> {
+    let id = Uuid::parse_str(&user.user_id).map_err(|_| ApiError::Unauthorized)?;
+    let Json(body) = body?;
+    auth_service::change_password(
+        &state.db,
+        id,
+        body.current_password.as_deref(),
+        &body.new_password,
+    )
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
