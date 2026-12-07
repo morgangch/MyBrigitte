@@ -1,4 +1,5 @@
 use axum::http::{HeaderMap, header::COOKIE};
+use jsonwebtoken::jwk::JwkSet;
 use reqwest::Url;
 use serde::Deserialize;
 
@@ -102,6 +103,20 @@ pub async fn exchange_code(
     }
     let tokens: MicrosoftTokens = response.json().await.map_err(|error| error.to_string())?;
     Ok(tokens.id_token)
+}
+pub async fn fetch_signing_keys(config: &MicrosoftConfig) -> Result<JwkSet, String> {
+    let url = format!(
+        "https://login.microsoftonline.com/{}/discovery/v2.0/keys",
+        config.tenant_id
+    );
+    reqwest::get(url)
+        .await
+        .map_err(|error| error.to_string())?
+        .error_for_status()
+        .map_err(|error| error.to_string())?
+        .json::<JwkSet>()
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
