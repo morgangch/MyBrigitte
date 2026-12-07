@@ -105,7 +105,9 @@ backend stays a manual `pull` + `up` so `migrate` runs before the new API.
 This branch adds `security.yml`: RustSec Cargo dependency audit, Bun high/critical
 advisory audit and CodeQL security-extended reports for Rust, TS/JS and Actions.
 Dependency findings fail CI; CodeQL findings need repository code-scanning merge
-rules to enforce severity thresholds. Dependabot checks Cargo, Bun, Docker and
+rules to enforce severity thresholds. CodeQL skips `backend/tests` and `web/tests`, whose
+fixture passwords only raise false hard-coded-credential alerts; dismiss the
+same alerts from `#[cfg(test)]` modules as "used in tests". Dependabot checks Cargo, Bun, Docker and
 GitHub Actions weekly, grouping version updates by ecosystem and targeting `dev`.
 GitHub reads its configuration from the default branch, so promote the config to
 `main` to activate this policy. Security results join Quality Gate Decision.
