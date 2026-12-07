@@ -80,7 +80,7 @@ class PlanTests(unittest.TestCase):
 
     def results(self, full=False):
         outputs = CI.plan("workflow_dispatch", {}, []) if full else CI.plan("pull_request", DEV, ["web/src/App.tsx"])
-        return {"repository_validation": {"result": "success", "outputs": outputs}, "security": {"result": "success"}, "coverage": {"result": "success" if full else "skipped"}, **{f"{client}_{check}": {"result": "success" if full or client == "web" else "skipped"} for client in ("backend", "web", "mobile") for check in ("code_quality", "build_test")}}
+        return {"repository_validation": {"result": "success", "outputs": outputs}, "security": {"result": "success"}, "coverage": {"result": "success" if full else "skipped"}, **{f"{client}_{check}": {"result": "success" if full or client == "web" else "skipped"} for client in ("backend", "web", "mobile") for check in ("code_quality", "build_test")}, "web_accessibility": {"result": "success"}}
 
     def test_dev_gate_accepts_only_intended_skips(self):
         self.assertTrue(CI.gate(self.results()))
@@ -88,6 +88,15 @@ class PlanTests(unittest.TestCase):
             results = self.results()
             results["web_build_test"]["result"] = result
             self.assertFalse(CI.gate(results))
+
+    def test_gate_requires_accessibility_when_web_runs(self):
+        for result in ("skipped", "failure"):
+            results = self.results()
+            results["web_accessibility"]["result"] = result
+            self.assertFalse(CI.gate(results))
+        results = CI.plan("pull_request", DEV, ["backend/src/main.rs"])
+        backend_only = {"repository_validation": {"result": "success", "outputs": results}, "security": {"result": "success"}, "coverage": {"result": "skipped"}, "web_accessibility": {"result": "skipped"}, **{f"{client}_{check}": {"result": "success" if client == "backend" else "skipped"} for client in ("backend", "web", "mobile") for check in ("code_quality", "build_test")}}
+        self.assertTrue(CI.gate(backend_only))
 
     def test_full_gate_rejects_skipped_coverage(self):
         results = self.results(full=True)
