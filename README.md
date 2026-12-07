@@ -187,6 +187,41 @@ immutable digests in the release manifest, then use `docker compose pull` and
 and project. The release builds and publishes images; it does not configure a
 remote server or automatic deployment. See [release details](.github/workflows/README.md#ghcr-release-channels).
 
+### Continuous deployment (Watchtower)
+
+Optional. Watchtower polls GHCR and replaces `web` and `proxy` when their tag
+points to a new image. Enable it in the production `.env`:
+
+```bash
+BACKEND_IMAGE=ghcr.io/morgangch/mybrigitte/backend:latest
+WEB_IMAGE=ghcr.io/morgangch/mybrigitte/web:latest
+PROXY_IMAGE=ghcr.io/morgangch/mybrigitte/proxy:latest
+COMPOSE_PROFILES=watchtower
+# Private packages only: a token with read:packages, nothing more.
+WATCHTOWER_REGISTRY_USER=<github user>
+WATCHTOWER_REGISTRY_TOKEN=<token>
+```
+
+then deploy the published images (not `make prod`, which rebuilds them locally):
+
+```bash
+docker compose -p mybrigitte-prod --env-file .env pull
+docker compose -p mybrigitte-prod --env-file .env up -d --no-build --wait
+```
+
+Use tags, not digests: a digest never changes, so Watchtower
+would never see an update. Check it with `make prod-logs s=watchtower`.
+
+- **Backend stays manual.** Its migrations (`migrate` service) must run before
+  the new API starts, which Watchtower cannot order. Update it with
+  the same `pull` + `up` commands.
+- **Image:** `nickfedor/watchtower`, the maintained fork. The original
+  `containrrr/watchtower` is archived and rejected by Docker Engine 29+.
+- **Docker socket:** Watchtower has full control of the Docker host. Run it only
+  on a host dedicated to this stack.
+- **Rollback:** pin `WEB_IMAGE`/`PROXY_IMAGE` back to a known digest and run
+  `up` again; Watchtower never updates a digest reference.
+
 ## Security and conformity limits
 
 The proxy sets a production CSP that blocks inline scripts and external script
@@ -211,8 +246,8 @@ implemented configuration follows MYB-76 and keeps other ports internal.
 Local Docker logs survive stops/restarts/crashes within rotation limits; container
 removal deletes them. Off-container archives/backups remain deployment work.
 Keycloak was dropped: authentication is built into the Rust API (backend image), so
-no Keycloak service or image is planned. Watchtower is absent despite the bonus
-MYB-78. No complete school/achievement compliance is claimed. Additional security/coverage CI work is separated into the `cicd/security-coverage`
+no Keycloak service or image is planned. Watchtower (bonus MYB-78) is available
+as an opt-in profile; see "Continuous deployment (Watchtower)". No complete school/achievement compliance is claimed. Additional security/coverage CI work is separated into the `cicd/security-coverage`
 branch. Remote validation and accessibility CI remain to be completed. Requirements were reviewed against the school PDF and
 [Linear achievements](https://linear.app/mybrigitte/document/achievements-59d8fc479d26).
 
