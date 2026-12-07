@@ -6,6 +6,13 @@ x-logging: &logging
     max-size: '10m'
     max-file: '3'
 
+# Containers Watchtower may replace when their image tag gets a new digest.
+# backend is left out on purpose: its migrations (migrate service) must run
+# before the new API starts, which Watchtower cannot order.
+x-watchtower-enabled: &watchtower_enabled
+  com.centurylinklabs.watchtower.enable: 'true'
+  com.centurylinklabs.watchtower.scope: mybrigitte-prod
+
 services:
   postgres:
     logging: *logging
@@ -83,6 +90,7 @@ services:
     restart: unless-stopped
     logging: *logging
     image: ${WEB_IMAGE:-mybrigitte-web:local}
+    labels: *watchtower_enabled
     build:
       context: ./web
       dockerfile: Dockerfile.prod
@@ -102,6 +110,7 @@ services:
     logging: *logging
     restart: unless-stopped
     image: ${PROXY_IMAGE:-mybrigitte-proxy:local}
+    labels: *watchtower_enabled
     build:
       context: ./proxy
     environment:
@@ -126,6 +135,29 @@ services:
       retries: 20
       start_period: 30s
       start_interval: 1s
+
+  # Continuous deployment (MYB-78), opt-in: COMPOSE_PROFILES=watchtower in .env.
+  # containrrr/watchtower is archived and rejected by Docker Engine 29+; this is
+  # the maintained fork with the same flags and labels.
+  watchtower:
+    profiles: [watchtower]
+    image: nickfedor/watchtower:1.24.3
+    restart: unless-stopped
+    logging: *logging
+    # Full Docker API access, even with :ro. Keep this host dedicated to the stack.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      WATCHTOWER_LABEL_ENABLE: 'true'
+      WATCHTOWER_SCOPE: mybrigitte-prod
+      WATCHTOWER_POLL_INTERVAL: ${WATCHTOWER_POLL_INTERVAL:-300}
+      WATCHTOWER_CLEANUP: 'true'
+      WATCHTOWER_ROLLING_RESTART: 'true'
+      # Read access to private GHCR packages (token with read:packages only).
+      REPO_USER: ${WATCHTOWER_REGISTRY_USER:-}
+      REPO_PASS: ${WATCHTOWER_REGISTRY_TOKEN:-}
+    labels:
+      com.centurylinklabs.watchtower.scope: mybrigitte-prod
 
 networks:
   application:

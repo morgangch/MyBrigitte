@@ -96,8 +96,9 @@ Deploy published digests by setting `BACKEND_IMAGE`, `WEB_IMAGE` and
 `PROXY_IMAGE` in the environment-specific env file and running `pull`, then
 `up -d --no-build --wait` with the same project. PostgreSQL data is preserved.
 Configure GHCR read access for private packages on the target. No automatic SSH
-server deployment is configured. Watchtower remains absent; migrations and
-rollback must be coordinated before enabling automatic container replacement.
+server deployment is configured. Watchtower (opt-in Compose profile, see the
+root README) replaces `web` and `proxy` when their tag gets a new image; the
+backend stays a manual `pull` + `up` so `migrate` runs before the new API.
 
 ## Additional CI security and coverage
 
