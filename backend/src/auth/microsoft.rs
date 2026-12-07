@@ -1,6 +1,8 @@
 use axum::http::{HeaderMap, header::COOKIE};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jwk::JwkSet};
-use reqwest::Url;
+use std::{sync::LazyLock, time::Duration};
+
+use reqwest::{Client, Url};
 use serde::Deserialize;
 
 use crate::{auth::refresh::hash_refresh_token, config::MicrosoftConfig};
@@ -8,6 +10,14 @@ use crate::{auth::refresh::hash_refresh_token, config::MicrosoftConfig};
 pub const LOGIN_COOKIE_NAME: &str = "microsoft_login";
 const LOGIN_COOKIE_PATH: &str = "/api/auth/microsoft";
 const LOGIN_COOKIE_MAX_AGE_SECONDS: u32 = 600;
+const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
+
+static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
+    Client::builder()
+        .timeout(HTTP_TIMEOUT)
+        .build()
+        .expect("the Microsoft HTTP client must build")
+});
 
 pub fn login_cookie(state: &str, nonce: &str, verifier: &str) -> String {
     format!(
@@ -89,7 +99,7 @@ pub async fn exchange_code(
         "https://login.microsoftonline.com/{}/oauth2/v2.0/token",
         config.tenant_id
     );
-    let response = reqwest::Client::new()
+    let response = HTTP_CLIENT
         .post(endpoint)
         .form(&[
             ("client_id", config.client_id.as_str()),
@@ -116,7 +126,9 @@ pub async fn fetch_signing_keys(config: &MicrosoftConfig) -> Result<JwkSet, Stri
         "https://login.microsoftonline.com/{}/discovery/v2.0/keys",
         config.tenant_id
     );
-    reqwest::get(url)
+    HTTP_CLIENT
+        .get(url)
+        .send()
         .await
         .map_err(|error| error.to_string())?
         .error_for_status()
