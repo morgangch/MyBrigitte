@@ -32,10 +32,10 @@ services:
 
   migrate:
     logging: *logging
+    # Same image as backend, built once by the backend service: two services
+    # building one tag race at export ("image ... already exists").
     image: ${BACKEND_IMAGE:-mybrigitte-backend:local}
-    build:
-      context: .
-      dockerfile: backend/Dockerfile.prod
+    pull_policy: never
     command: [migration, up]
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}

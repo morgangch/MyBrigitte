@@ -45,10 +45,10 @@ Open http://localhost:5173. Vite reloads mounted frontend sources and starts
 without waiting for the API. Compose Watch syncs Rust sources and restarts the
 backend, which recompiles incrementally. Changes to workspace/dependency/migration
 files rebuild the dev backend image. Migration changes also need the migration job
-rebuilt and rerun before the backend:
+rebuilt (migrate reuses the backend image) and rerun before the backend:
 
 ```bash
-docker compose -p mybrigitte-dev --env-file .env.dev -f docker-compose.yml -f docker-compose.dev.yml build migrate
+docker compose -p mybrigitte-dev --env-file .env.dev -f docker-compose.yml -f docker-compose.dev.yml build backend
 docker compose -p mybrigitte-dev --env-file .env.dev -f docker-compose.yml -f docker-compose.dev.yml run --rm migrate
 ```
 
