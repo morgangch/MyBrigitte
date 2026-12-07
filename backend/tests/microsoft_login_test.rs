@@ -55,7 +55,9 @@ async fn microsoft_login_cookie_matches_the_redirect() {
         .split(';')
         .next()
         .unwrap();
-    let (state, nonce) = value.split_once('.').unwrap();
+    let mut parts = value.split('.');
+    let state = parts.next().unwrap();
+    let nonce = parts.next().unwrap();
     assert!(location.contains(&format!("state={state}")));
     assert!(location.contains(&format!("nonce={nonce}")));
 }

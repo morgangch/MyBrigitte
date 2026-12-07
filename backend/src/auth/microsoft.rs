@@ -1,18 +1,22 @@
 use reqwest::Url;
 
-use crate::config::MicrosoftConfig;
+use crate::{auth::refresh::hash_refresh_token, config::MicrosoftConfig};
 
 pub const LOGIN_COOKIE_NAME: &str = "microsoft_login";
 const LOGIN_COOKIE_PATH: &str = "/api/auth/microsoft";
 const LOGIN_COOKIE_MAX_AGE_SECONDS: u32 = 600;
 
-pub fn login_cookie(state: &str, nonce: &str) -> String {
+pub fn login_cookie(state: &str, nonce: &str, verifier: &str) -> String {
     format!(
-        "{LOGIN_COOKIE_NAME}={state}.{nonce}; HttpOnly; Secure; SameSite=Lax; Path={LOGIN_COOKIE_PATH}; Max-Age={LOGIN_COOKIE_MAX_AGE_SECONDS}"
+        "{LOGIN_COOKIE_NAME}={state}.{nonce}.{verifier}; HttpOnly; Secure; SameSite=Lax; Path={LOGIN_COOKIE_PATH}; Max-Age={LOGIN_COOKIE_MAX_AGE_SECONDS}"
     )
 }
 
-pub fn authorize_url(config: &MicrosoftConfig, state: &str, nonce: &str) -> Url {
+pub fn code_challenge(verifier: &str) -> String {
+    hash_refresh_token(verifier)
+}
+
+pub fn authorize_url(config: &MicrosoftConfig, state: &str, nonce: &str, challenge: &str) -> Url {
     let endpoint = format!(
         "https://login.microsoftonline.com/{}/oauth2/v2.0/authorize",
         config.tenant_id
@@ -27,6 +31,8 @@ pub fn authorize_url(config: &MicrosoftConfig, state: &str, nonce: &str) -> Url 
             ("scope", "openid profile email"),
             ("state", state),
             ("nonce", nonce),
+            ("code_challenge", challenge),
+            ("code_challenge_method", "S256"),
         ],
     )
     .expect("the Microsoft authorize endpoint is a valid URL")
@@ -49,14 +55,14 @@ mod tests {
 
     #[test]
     fn authorize_url_targets_the_tenant_endpoint() {
-        let url = authorize_url(&test_config(), "state-abc", "nonce-xyz");
+        let url = authorize_url(&test_config(), "state-abc", "nonce-xyz", "challenge-123");
         assert_eq!(url.host_str(), Some("login.microsoftonline.com"));
         assert_eq!(url.path(), "/tenant-456/oauth2/v2.0/authorize");
     }
 
     #[test]
     fn authorize_url_carries_the_expected_parameters() {
-        let url = authorize_url(&test_config(), "state-abc", "nonce-xyz");
+        let url = authorize_url(&test_config(), "state-abc", "nonce-xyz", "challenge-123");
         let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
         assert_eq!(params["client_id"], "client-123");
         assert_eq!(params["response_type"], "code");
@@ -71,19 +77,19 @@ mod tests {
 
     #[test]
     fn authorize_url_never_contains_the_client_secret() {
-        let url = authorize_url(&test_config(), "state-abc", "nonce-xyz");
+        let url = authorize_url(&test_config(), "state-abc", "nonce-xyz", "challenge-123");
         assert!(!url.as_str().contains("super-secret-value"));
     }
 
     #[test]
     fn login_cookie_holds_state_and_nonce() {
-        let cookie = login_cookie("state-abc", "nonce-xyz");
-        assert!(cookie.starts_with("microsoft_login=state-abc.nonce-xyz;"));
+        let cookie = login_cookie("state-abc", "nonce-xyz", "verifier-789");
+        assert!(cookie.starts_with("microsoft_login=state-abc.nonce-xyz.verifier-789;"));
     }
 
     #[test]
     fn login_cookie_is_lax_http_only_and_short_lived() {
-        let cookie = login_cookie("state-abc", "nonce-xyz");
+        let cookie = login_cookie("state-abc", "nonce-xyz", "verifier-789");
         assert!(cookie.contains("HttpOnly"));
         assert!(cookie.contains("Secure"));
         assert!(cookie.contains("SameSite=Lax"));
