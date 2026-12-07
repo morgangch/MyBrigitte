@@ -97,4 +97,18 @@ mod tests {
         assert!(cookie.contains("Path=/api/auth/microsoft"));
         assert!(cookie.contains("Max-Age=600"));
     }
+
+    #[test]
+    fn code_challenge_matches_the_rfc_7636_example() {
+        let challenge = code_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+        assert_eq!(challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    }
+
+    #[test]
+    fn authorize_url_carries_the_pkce_challenge() {
+        let url = authorize_url(&test_config(), "state-abc", "nonce-xyz", "challenge-123");
+        let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
+        assert_eq!(params["code_challenge"], "challenge-123");
+        assert_eq!(params["code_challenge_method"], "S256");
+    }
 }

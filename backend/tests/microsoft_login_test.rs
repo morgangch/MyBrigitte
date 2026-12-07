@@ -68,3 +68,19 @@ async fn microsoft_login_without_settings_is_not_found() {
     let response = get_login(state).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn microsoft_login_sends_the_challenge_of_the_cookie_verifier() {
+    let response = get_login(state_with_microsoft()).await;
+    let location = response.headers()[LOCATION].to_str().unwrap();
+    let cookie = response.headers()[SET_COOKIE].to_str().unwrap();
+    let value = cookie
+        .strip_prefix("microsoft_login=")
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap();
+    let verifier = value.split('.').nth(2).unwrap();
+    let challenge = backend::auth::microsoft::code_challenge(verifier);
+    assert!(location.contains(&format!("code_challenge={challenge}")));
+}
