@@ -64,8 +64,11 @@ async fn sign_in(
     headers: &HeaderMap,
     query: CallbackQuery,
 ) -> Result<String, &'static str> {
-    if query.error.is_some() {
-        return Err("microsoft_cancelled");
+    if let Some(error) = query.error {
+        return Err(match error.as_str() {
+            "access_denied" => "microsoft_cancelled",
+            _ => failed(format!("Microsoft returned {error}")),
+        });
     }
     let config = state.microsoft.as_ref().ok_or("microsoft_failed")?;
     let cookie = microsoft::read_login_cookie(headers).ok_or("microsoft_invalid_state")?;
