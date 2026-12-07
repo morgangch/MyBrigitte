@@ -2,7 +2,7 @@ use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode}
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const ACCESS_TOKEN_DURATION_SECONDS: usize = 15 * 60;
+pub const ACCESS_TOKEN_DURATION_SECONDS: usize = 15 * 60;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
@@ -22,21 +22,16 @@ pub fn create_token(user_id: &str, secret: &str) -> Result<String, String> {
         exp: now + ACCESS_TOKEN_DURATION_SECONDS,
     };
 
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    )
-    .map_err(|error| error.to_string())
+    let key = EncodingKey::from_secret(secret.as_bytes()).map_err(|error| error.to_string())?;
+
+    encode(&Header::default(), &claims, &key).map_err(|error| error.to_string())
 }
 pub fn verify_token(token: &str, secret: &str) -> Option<Claims> {
-    decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::default(),
-    )
-    .ok()
-    .map(|data| data.claims)
+    let key = DecodingKey::from_secret(secret.as_bytes()).ok()?;
+
+    decode::<Claims>(token, &key, &Validation::default())
+        .ok()
+        .map(|data| data.claims)
 }
 #[cfg(test)]
 mod tests {
@@ -74,13 +69,15 @@ mod tests {
             iat: 0,
             exp: 1,
         };
-        let token = encode(
-            &Header::default(),
-            &claims,
-            &EncodingKey::from_secret(SECRET.as_bytes()),
-        )
-        .unwrap();
+        let key = EncodingKey::from_secret(SECRET.as_bytes()).unwrap();
+        let token = encode(&Header::default(), &claims, &key).unwrap();
         assert!(verify_token(&token, SECRET).is_none());
+    }
+
+    #[test]
+    fn empty_secret_is_rejected() {
+        assert!(create_token("42", "").is_err());
+        assert!(verify_token("a.b.c", "").is_none());
     }
 
     #[test]
