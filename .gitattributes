@@ -1,3 +1,7 @@
+# Store and check out every text file with LF, whatever the OS or core.autocrlf,
+# so Windows checkouts do not rewrite line endings in pull requests.
+* text=auto eol=lf
+
 # Shell scripts run under Git Bash and in Linux containers, including on Windows.
 *.sh text eol=lf
 # Git hooks have no .sh extension; their shebangs also require LF.
