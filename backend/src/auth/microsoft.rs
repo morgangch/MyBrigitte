@@ -141,4 +141,35 @@ mod tests {
         assert_eq!(params["code_challenge"], "challenge-123");
         assert_eq!(params["code_challenge_method"], "S256");
     }
+
+    fn headers_with_cookie(value: &str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(COOKIE, value.parse().unwrap());
+        headers
+    }
+
+    #[test]
+    fn read_login_cookie_finds_its_three_values_among_other_cookies() {
+        let headers = headers_with_cookie(
+            "theme=dark; microsoft_login=state-abc.nonce-xyz.verifier-789; lang=fr",
+        );
+        let cookie = read_login_cookie(&headers).unwrap();
+        assert_eq!(cookie.state, "state-abc");
+        assert_eq!(cookie.nonce, "nonce-xyz");
+        assert_eq!(cookie.verifier, "verifier-789");
+    }
+
+    #[test]
+    fn read_login_cookie_without_the_cookie_returns_none() {
+        let headers = headers_with_cookie("theme=dark");
+        assert!(read_login_cookie(&headers).is_none());
+    }
+
+    #[test]
+    fn read_login_cookie_rejects_a_missing_or_extra_part() {
+        let missing = headers_with_cookie("microsoft_login=state-abc.nonce-xyz");
+        assert!(read_login_cookie(&missing).is_none());
+        let extra = headers_with_cookie("microsoft_login=state-abc.nonce-xyz.verifier-789.extra");
+        assert!(read_login_cookie(&extra).is_none());
+    }
 }
