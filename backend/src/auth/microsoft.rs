@@ -5,7 +5,10 @@ use std::{sync::LazyLock, time::Duration};
 use reqwest::{Client, Url};
 use serde::Deserialize;
 
-use crate::{auth::refresh::hash_refresh_token, config::MicrosoftConfig};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use sha2::{Digest, Sha256};
+
+use crate::config::MicrosoftConfig;
 
 pub const LOGIN_COOKIE_NAME: &str = "microsoft_login";
 const LOGIN_COOKIE_PATH: &str = "/api/auth/microsoft";
@@ -32,7 +35,7 @@ pub fn clear_login_cookie() -> String {
 }
 
 pub fn code_challenge(verifier: &str) -> String {
-    hash_refresh_token(verifier)
+    URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
 
 pub struct LoginCookie {
