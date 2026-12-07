@@ -1,5 +1,5 @@
 use axum::http::{HeaderMap, header::COOKIE};
-use jsonwebtoken::jwk::JwkSet;
+use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jwk::JwkSet};
 use reqwest::Url;
 use serde::Deserialize;
 
@@ -117,6 +117,45 @@ pub async fn fetch_signing_keys(config: &MicrosoftConfig) -> Result<JwkSet, Stri
         .json::<JwkSet>()
         .await
         .map_err(|error| error.to_string())
+}
+#[derive(Debug, Deserialize)]
+pub struct IdTokenClaims {
+    pub iss: String,
+    pub sub: String,
+    pub nonce: String,
+    pub email: Option<String>,
+    pub preferred_username: Option<String>,
+}
+
+pub fn issuer(config: &MicrosoftConfig) -> String {
+    format!(
+        "https://login.microsoftonline.com/{}/v2.0",
+        config.tenant_id
+    )
+}
+
+pub fn verify_id_token(
+    id_token: &str,
+    keys: &JwkSet,
+    config: &MicrosoftConfig,
+    nonce: &str,
+) -> Result<IdTokenClaims, String> {
+    let header = decode_header(id_token).map_err(|error| error.to_string())?;
+    let kid = header.kid.ok_or("id_token without a key id")?;
+    let jwk = keys.find(&kid).ok_or("unknown Microsoft signing key")?;
+    let key = DecodingKey::from_jwk(jwk).map_err(|error| error.to_string())?;
+
+    let mut validation = Validation::new(Algorithm::RS256);
+    validation.set_audience(&[&config.client_id]);
+    validation.set_issuer(&[issuer(config)]);
+
+    let claims = decode::<IdTokenClaims>(id_token, &key, &validation)
+        .map_err(|error| error.to_string())?
+        .claims;
+    if claims.nonce != nonce {
+        return Err("nonce mismatch".to_string());
+    }
+    Ok(claims)
 }
 
 #[cfg(test)]
