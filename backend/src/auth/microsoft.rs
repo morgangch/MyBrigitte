@@ -1,5 +1,6 @@
 use axum::http::{HeaderMap, header::COOKIE};
 use reqwest::Url;
+use serde::Deserialize;
 
 use crate::{auth::refresh::hash_refresh_token, config::MicrosoftConfig};
 
@@ -66,6 +67,41 @@ pub fn authorize_url(config: &MicrosoftConfig, state: &str, nonce: &str, challen
         ],
     )
     .expect("the Microsoft authorize endpoint is a valid URL")
+}
+#[derive(Deserialize)]
+struct MicrosoftTokens {
+    id_token: String,
+}
+
+pub async fn exchange_code(
+    config: &MicrosoftConfig,
+    code: &str,
+    verifier: &str,
+) -> Result<String, String> {
+    let endpoint = format!(
+        "https://login.microsoftonline.com/{}/oauth2/v2.0/token",
+        config.tenant_id
+    );
+    let response = reqwest::Client::new()
+        .post(endpoint)
+        .form(&[
+            ("client_id", config.client_id.as_str()),
+            ("client_secret", config.client_secret.as_str()),
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", config.redirect_uri.as_str()),
+            ("code_verifier", verifier),
+        ])
+        .send()
+        .await
+        .map_err(|error| error.to_string())?;
+    let status = response.status();
+    if !status.is_success() {
+        let body = response.text().await.unwrap_or_default();
+        return Err(format!("token endpoint returned {status}: {body}"));
+    }
+    let tokens: MicrosoftTokens = response.json().await.map_err(|error| error.to_string())?;
+    Ok(tokens.id_token)
 }
 
 #[cfg(test)]
