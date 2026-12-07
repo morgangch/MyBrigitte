@@ -1,5 +1,5 @@
-FROM oven/bun:1.4.3 AS bun
-FROM postgres:18
+FROM oven/bun:1.4.5 AS bun
+FROM postgres:19
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY web/src/lib/fakeData.ts web/src/lib/fakeData.ts

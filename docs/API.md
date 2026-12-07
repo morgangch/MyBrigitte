@@ -32,7 +32,7 @@ Principe : les **entités** (utilisateur, équipe, contrat, pointage) ne contien
 ApiError = { error: { code: string, message: string, fields?: Record<string, string> } }
 ```
 
-`400` invalide · `401` non connecté · `403` interdit · `404` introuvable · `409` conflit. `fields` donne l'erreur de chaque champ d'un formulaire.
+`400` invalide · `401` non connecté · `403` interdit · `404` introuvable · `409` conflit · `429` trop de requêtes. `fields` donne l'erreur de chaque champ d'un formulaire.
 
 | `code` | Statut | Quand |
 |---|---|---|
@@ -49,6 +49,7 @@ ApiError = { error: { code: string, message: string, fields?: Record<string, str
 | `team_not_empty` | 409 | Suppression d'une équipe qui a des membres ou des sous-équipes |
 | `team_cycle` | 409 | Déplacement d'équipe qui créerait une boucle |
 | `policy_overlap` | 409 | Contrat qui chevauche un autre contrat |
+| `too_many_attempts` | 429 | Limite de requêtes dépassée (renvoyée par le proxy ; `POST /auth/login` : 5 essais par minute et par IP) |
 
 ## Types communs
 

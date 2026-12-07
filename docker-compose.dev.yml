@@ -2,16 +2,16 @@ name: mybrigitte-dev
 
 # Migrate and backend share one debug image and one incremental target volume:
 # migrate compiles first, the backend then starts without rebuilding anything.
+# Only backend builds the image: two services building one tag race at export.
 x-backend-dev: &backend-dev
   image: mybrigitte-backend-dev:local
-  build:
-    dockerfile: backend/Dockerfile.dev
   volumes:
     - backend_target:/app/target
 
 services:
   migrate:
     <<: *backend-dev
+    pull_policy: never
     command: [sh, -c, 'cargo build --locked -p backend -p migration && exec target/debug/migration up']
   seed:
     logging:
@@ -38,6 +38,8 @@ services:
     restart: 'no'
   backend:
     <<: *backend-dev
+    build:
+      dockerfile: backend/Dockerfile.dev
     depends_on:
       seed:
         condition: service_completed_successfully
