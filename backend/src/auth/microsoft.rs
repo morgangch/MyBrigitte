@@ -1,3 +1,4 @@
+use axum::http::{HeaderMap, header::COOKIE};
 use reqwest::Url;
 
 use crate::{auth::refresh::hash_refresh_token, config::MicrosoftConfig};
@@ -14,6 +15,35 @@ pub fn login_cookie(state: &str, nonce: &str, verifier: &str) -> String {
 
 pub fn code_challenge(verifier: &str) -> String {
     hash_refresh_token(verifier)
+}
+
+pub struct LoginCookie {
+    pub state: String,
+    pub nonce: String,
+    pub verifier: String,
+}
+
+pub fn read_login_cookie(headers: &HeaderMap) -> Option<LoginCookie> {
+    let value = headers
+        .get_all(COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .find_map(|pair| {
+            pair.trim()
+                .strip_prefix(LOGIN_COOKIE_NAME)?
+                .strip_prefix('=')
+        })?;
+    let mut parts = value.split('.');
+    let cookie = LoginCookie {
+        state: parts.next()?.to_string(),
+        nonce: parts.next()?.to_string(),
+        verifier: parts.next()?.to_string(),
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    Some(cookie)
 }
 
 pub fn authorize_url(config: &MicrosoftConfig, state: &str, nonce: &str, challenge: &str) -> Url {
