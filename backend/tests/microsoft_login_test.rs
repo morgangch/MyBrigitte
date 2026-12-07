@@ -117,6 +117,15 @@ async fn microsoft_callback_after_a_cancel_redirects_to_login() {
 }
 
 #[tokio::test]
+async fn microsoft_callback_with_another_error_is_a_failure() {
+    let response = get_callback("error=server_error", None).await;
+    assert_eq!(
+        response.headers()[LOCATION],
+        "/login?error=microsoft_failed"
+    );
+}
+
+#[tokio::test]
 async fn microsoft_callback_without_its_cookie_is_an_invalid_state() {
     let response = get_callback("code=abc&state=state-abc", None).await;
     assert_eq!(
