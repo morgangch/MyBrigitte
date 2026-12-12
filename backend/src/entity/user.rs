@@ -22,6 +22,8 @@ pub struct Model {
     pub password_hash: Option<String>,
     pub role: Role,
     pub is_active: bool,
+    pub failed_login_count: i32,
+    pub locked_until: Option<DateTimeWithTimeZone>,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
     #[sea_orm(has_many)]

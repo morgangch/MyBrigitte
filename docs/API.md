@@ -37,7 +37,7 @@ ApiError = { error: { code: string, message: string, fields?: Record<string, str
 | `code` | Statut | Quand |
 |---|---|---|
 | `validation_failed` | 400 | Un ou plusieurs champs invalides (détail dans `fields`) |
-| `invalid_credentials` | 401 | Email ou mot de passe faux |
+| `invalid_credentials` | 401 | Email ou mot de passe faux, ou compte bloqué 15 min après 5 échecs (même réponse, pour ne pas révéler qu'un compte existe) |
 | `unauthenticated` | 401 | Token absent ou expiré |
 | `forbidden` | 403 | Route réservée aux managers |
 | `not_found` | 404 | Ressource inexistante ou hors périmètre |
