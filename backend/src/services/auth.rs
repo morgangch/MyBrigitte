@@ -14,7 +14,7 @@ use crate::{
     },
     entity::user,
     error::ApiError,
-    services::auth_session,
+    services::{auth_session, login_lockout},
 };
 
 pub struct LoginTokens {
@@ -44,8 +44,18 @@ pub async fn login(
         return Err(ApiError::InvalidCredentials);
     };
 
-    if !verify_password(password, hash) || !user.is_active {
+    let password_ok = verify_password(password, hash);
+    if login_lockout::is_locked(&user) || !user.is_active {
         return Err(ApiError::InvalidCredentials);
+    }
+
+    if !password_ok {
+        login_lockout::record_failure(db, user.id).await?;
+        return Err(ApiError::InvalidCredentials);
+    }
+
+    if user.failed_login_count > 0 || user.locked_until.is_some() {
+        login_lockout::reset(db, user.id).await?;
     }
 
     let access_token =
