@@ -8,6 +8,7 @@ mod m20261013_000005_create_work_policies;
 mod m20261013_000006_create_work_sessions;
 mod m20261013_000007_create_audit_log;
 mod m20261013_000008_create_scope_views;
+mod m20261212_000009_add_login_lockout;
 
 pub struct Migrator;
 
@@ -23,6 +24,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261013_000006_create_work_sessions::Migration),
             Box::new(m20261013_000007_create_audit_log::Migration),
             Box::new(m20261013_000008_create_scope_views::Migration),
+            Box::new(m20261212_000009_add_login_lockout::Migration),
         ]
     }
 }
