@@ -1,4 +1,4 @@
-import { ME, USERS, TEAMS, MY_WORK_SESSIONS, MY_SCHEDULE, MY_WORK_POLICY } from '../../web/src/lib/fakeData.ts'
+import { ME, USERS, TEAMS, MY_WORK_SESSIONS, MY_SCHEDULE, MY_WORK_POLICY } from '../../web/tests/fixtures/apiData.ts'
 
 const quote = (value: string | null) => value === null ? 'NULL' : `'${value.replaceAll("'", "''")}'`
 const id = (value: string) => `md5(${quote(`mybrigitte-dev:${value}`)})::uuid`
@@ -10,8 +10,13 @@ const dates = MY_SCHEDULE.map(day => day.date).sort()
 const end = new Date(`${dates.at(-1)}T12:00:00Z`)
 end.setUTCDate(end.getUTCDate() + 1)
 const policy = id('policy-lea')
+// Same password for every seeded account, to sign in with an email without Microsoft.
+// Argon2id PHC string with the backend's parameters (argon2 crate defaults); development data only.
+const devPassword = process.env.DEV_SEED_PASSWORD || 'mybrigitte-dev-password'
+if (devPassword.length < 12) throw new Error('DEV_SEED_PASSWORD must be at least 12 characters')
+const devPasswordHash = await Bun.password.hash(devPassword, { algorithm: 'argon2id', memoryCost: 19456, timeCost: 2 })
 
-console.log(`-- Generated from web/src/lib/fakeData.ts at seed execution, TZ Europe/Paris.
+console.log(`-- Generated from web/tests/fixtures/apiData.ts at seed execution, TZ Europe/Paris.
 BEGIN;
 DO $$ BEGIN
   IF right(current_database(), 4) <> '_dev' THEN
@@ -31,4 +36,7 @@ console.log(insert('work_schedules', ['id', 'policy_id', 'day_of_week', 'valid_f
   return [id(`schedule-${index + 1}`), policy, String(weekday), quote(day.date), quote(date.toISOString().slice(0, 10)), quote(day.start_time), quote(day.end_time), String(day.break_minutes ?? 0)]
 })))
 console.log(insert('work_sessions', ['id', 'user_id', 'start_time', 'end_time'], MY_WORK_SESSIONS.items.map(session => [id(session.id), id(ME.id), quote(session.start_time), quote(session.end_time)])))
+// Replays keep existing rows: only accounts still without a password get the dev one.
+console.log(`UPDATE users SET password_hash = ${quote(devPasswordHash)}
+WHERE password_hash IS NULL AND id IN (${users.map(user => id(user.id)).join(', ')});`)
 console.log('COMMIT;')

@@ -46,6 +46,7 @@ export default function LastClockEvents({ sessions, limit = 4 }: LastClockEvents
             <span className="clock-event-time">{formatTime(event.time)}</span>
           </li>
         ))}
+        {lastEvents.length === 0 && <li className="text-secondary">Aucun pointage récent</li>}
       </ul>
     </Card>
   )
