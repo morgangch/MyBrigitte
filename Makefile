@@ -45,8 +45,8 @@ dev-down: ## Stop dev; data and build caches are kept
 	@$(DEV_COMPOSE) down
 
 dev-seed: .env.dev ## Apply migrations and replay fixtures without overwriting rows
-	@echo Building migrate and seed
-	@$(DEV_COMPOSE) build --quiet migrate seed
+	@echo Building backend and seed images
+	@$(DEV_COMPOSE) build --quiet backend seed
 	@echo Applying migrations
 	@$(DEV_COMPOSE) run --rm migrate
 	@echo Loading fixtures

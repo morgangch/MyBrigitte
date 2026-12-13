@@ -17,7 +17,8 @@
 
   --color-text: #1f2a22;
   --color-text-secondary: #5c675f;
-  --color-text-muted: #8a938b;
+  /* 4.5:1 minimum on every background below (WCAG AA, checked by tests/a11y.spec.ts) */
+  --color-text-muted: #626b64;
 
   --color-primary: #3f6b4e;
   --color-primary-hover: #345a41;

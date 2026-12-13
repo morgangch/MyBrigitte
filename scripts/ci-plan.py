@@ -60,6 +60,7 @@ def gate(results):
     for client in ("backend", "web", "mobile"):
         for check in ("code_quality", "build_test"):
             required[f"{client}_{check}"] = outputs["full"] == "true" or outputs[client] == "true"
+    required["web_accessibility"] = required["web_build_test"]
     return all(results.get(job, {}).get("result") in (("success",) if enabled else ("success", "skipped")) for job, enabled in required.items())
 
 

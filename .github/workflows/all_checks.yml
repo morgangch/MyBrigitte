@@ -53,6 +53,10 @@ jobs:
     with:
       lightweight: ${{ needs.repository_validation.outputs.full != 'true' }}
       enable_tests: ${{ !inputs.skip_tests }}
+  web_accessibility:
+    if: needs.repository_validation.outputs.web == 'true'
+    needs: [repository_validation]
+    uses: ./.github/workflows/web_accessibility.yml
   mobile_code_quality:
     if: needs.repository_validation.outputs.mobile == 'true'
     needs: [repository_validation]
@@ -81,7 +85,7 @@ jobs:
   quality_gate:
     name: Quality Gate Decision
     if: always()
-    needs: [repository_validation, backend_code_quality, backend_build_test, web_code_quality, web_build_test, mobile_code_quality, mobile_build_test, security, coverage]
+    needs: [repository_validation, backend_code_quality, backend_build_test, web_code_quality, web_build_test, web_accessibility, mobile_code_quality, mobile_build_test, security, coverage]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

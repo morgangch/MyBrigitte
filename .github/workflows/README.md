@@ -96,8 +96,9 @@ Deploy published digests by setting `BACKEND_IMAGE`, `WEB_IMAGE` and
 `PROXY_IMAGE` in the environment-specific env file and running `pull`, then
 `up -d --no-build --wait` with the same project. PostgreSQL data is preserved.
 Configure GHCR read access for private packages on the target. No automatic SSH
-server deployment is configured. Watchtower remains absent; migrations and
-rollback must be coordinated before enabling automatic container replacement.
+server deployment is configured. Watchtower (opt-in Compose profile, see the
+root README) replaces `web` and `proxy` when their tag gets a new image; the
+backend stays a manual `pull` + `up` so `migrate` runs before the new API.
 
 ## Additional CI security and coverage
 
@@ -113,8 +114,15 @@ GitHub reads its configuration from the default branch, so promote the config to
 HTML and a percentage summary. Coverage joins the quality gate but has no arbitrary
 percentage threshold while business endpoints remain under construction. The
 additional jobs require a real GitHub run; local YAML validation is not a remote
-success certificate. Accessibility/browser CI is still pending. Mirroring summary
+success certificate. Mirroring summary
 shell quoting is corrected without changing its target or credentials.
+
+`web_accessibility.yml` builds the web client, serves it with `vite preview` and
+runs axe-core through Playwright on every route of `web/src/App.tsx`, on desktop
+and mobile viewports. Any WCAG 2.1 A/AA violation fails the job, which joins the
+Quality Gate whenever web checks run. The HTML report is uploaded as the
+`web-accessibility-report` artifact. Run it locally with `bun run test:a11y` in
+`web/` (first time: `bunx playwright install chromium`).
 
 ## Local checks
 
