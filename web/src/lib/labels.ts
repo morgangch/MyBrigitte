@@ -1,15 +1,17 @@
-import type { OverrideType, Role, TodayStatus, WorkPolicyMode } from '../types/api.ts'
+import type { AlertType, PresenceStatus, Role, WorkPolicyMode } from '../types/api.ts'
 
 export const ROLE_LABELS: Record<Role, string> = {
   employee: 'Employé',
   manager: 'Manager',
 }
 
-export const TODAY_STATUS_LABELS: Record<TodayStatus, string> = {
+export const PRESENCE_STATUS_LABELS: Record<PresenceStatus, string> = {
   present: 'Présent',
   late: 'En retard',
+  away: 'Sorti',
   not_arrived: 'Pas encore arrivé',
   absent: 'Absent',
+  day_off: 'Repos',
 }
 
 export const WORK_POLICY_MODE_LABELS: Record<WorkPolicyMode, string> = {
@@ -17,9 +19,9 @@ export const WORK_POLICY_MODE_LABELS: Record<WorkPolicyMode, string> = {
   fixed: 'Horaires fixes',
 }
 
-export const OVERRIDE_LABELS: Record<OverrideType, string> = {
-  paid_leave: 'Congé payé',
-  rtt: 'RTT',
-  day_off: 'Repos',
-  custom_hours: 'Horaires aménagés',
+export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
+  missing_clock_out: 'Départ non pointé',
+  late: 'Retard',
+  absent: 'Absence',
+  overtime_exceeded: 'Plus de 48h',
 }

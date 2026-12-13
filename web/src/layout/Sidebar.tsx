@@ -1,34 +1,51 @@
-import { ChartColumn, CircleUser, History, LayoutDashboard, UserCog, Users } from 'lucide-react'
-import { NavLink } from 'react-router'
+import { ChartColumn, CircleUser, History, LayoutDashboard, LogOut, UserCog, Users } from 'lucide-react'
+import { NavLink, useNavigate } from 'react-router'
 import { Avatar, Logo } from '../components/ui'
 import { ME } from '../lib/fakeData.ts'
 import { ROLE_LABELS } from '../lib/labels.ts'
 import './Sidebar.css'
 
-const MENU = {
-  'Mon espace': [
-    { label: 'Tableau de bord', path: '/', icon: LayoutDashboard },
-    { label: 'Mon historique', path: '/history', icon: History },
-    { label: 'Mon profil', path: '/profile', icon: CircleUser },
-  ],
-  'Management': [
-    { label: 'Utilisateurs', path: '/users', icon: UserCog },
-    { label: 'Équipes', path: '/teams', icon: Users },
-    { label: 'Rapports', path: '/reports', icon: ChartColumn },
-  ],
-}
+const MENU = [
+  {
+    title: 'Mon espace',
+    managerOnly: false,
+    items: [
+      { label: 'Tableau de bord', path: '/', icon: LayoutDashboard },
+      { label: 'Mon historique', path: '/history', icon: History },
+      { label: 'Mon profil', path: '/profile', icon: CircleUser },
+    ],
+  },
+  {
+    title: 'Management',
+    managerOnly: true,
+    items: [
+      { label: 'Utilisateurs', path: '/users', icon: UserCog },
+      { label: 'Équipes', path: '/teams', icon: Users },
+      { label: 'Rapports', path: '/reports', icon: ChartColumn },
+    ],
+  },
+]
+
+const VISIBLE_MENU = MENU.filter((section) => !section.managerOnly || ME.role === 'manager')
 
 export default function Sidebar() {
+  const navigate = useNavigate()
+
+  // TODO(auth-api) : POST /auth/logout (révoque le refresh token), puis oublier l'access token
+  function handleLogout() {
+    navigate('/login')
+  }
+
   return (
     <nav className="sidebar" aria-label="Navigation principale">
       <NavLink to="/" end className="sidebar-logo">
         <Logo variant="horizontalDark" />
       </NavLink>
-      {Object.entries(MENU).map(([sectionTitle, items]) => (
-        <div key={sectionTitle} className="menu-section">
-          <p className="menu-title">{sectionTitle}</p>
+      {VISIBLE_MENU.map((section) => (
+        <div key={section.title} className="menu-section">
+          <p className="menu-title">{section.title}</p>
           <ul className="menu-list">
-            {items.map((item) => {
+            {section.items.map((item) => {
               const Icon = item.icon
               return (
                 <li key={item.path}>
@@ -44,16 +61,22 @@ export default function Sidebar() {
           </ul>
         </div>
       ))}
-      <NavLink to="/profile" className="sidebar-profile">
-        <Avatar name={`${ME.first_name} ${ME.last_name}`} />
-        <div className="sidebar-profile-text">
-          <p className="sidebar-profile-name">{`${ME.first_name} ${ME.last_name}`}</p>
-          <p className="sidebar-profile-role">
-            {ROLE_LABELS[ME.role]}
-            {ME.team && ` · ${ME.team.name}`}
-          </p>
-        </div>
-      </NavLink>
+      {/* Le bouton est à côté du lien, pas dedans : un <button> ne peut pas être dans un <a> */}
+      <div className="sidebar-profile">
+        <NavLink to="/profile" className="sidebar-profile-link">
+          <Avatar name={`${ME.first_name} ${ME.last_name}`} />
+          <div className="sidebar-profile-text">
+            <p className="sidebar-profile-name">{`${ME.first_name} ${ME.last_name}`}</p>
+            <p className="sidebar-profile-role">
+              {ROLE_LABELS[ME.role]}
+              {ME.team && ` · ${ME.team.name}`}
+            </p>
+          </div>
+        </NavLink>
+        <button type="button" className="sidebar-logout" aria-label="Se déconnecter" title="Se déconnecter" onClick={handleLogout}>
+          <LogOut size={18} />
+        </button>
+      </div>
     </nav>
   )
 }
