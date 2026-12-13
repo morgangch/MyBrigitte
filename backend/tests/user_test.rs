@@ -1,8 +1,8 @@
 mod common;
 
 use axum::http::StatusCode;
-use backend::entity::user::Role;
-use sea_orm::prelude::Uuid;
+use backend::entity::user::{self, Role};
+use sea_orm::{EntityTrait, prelude::Uuid};
 use serde_json::json;
 
 use common::{call, call_without_db, insert_team, insert_user, manager_with_team, token_for};
@@ -49,6 +49,43 @@ async fn employee_is_forbidden() {
 
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(json["error"]["code"], "forbidden");
+}
+
+#[tokio::test]
+async fn employee_is_forbidden_on_every_users_route() {
+    let Some(db) = common::test_db().await else {
+        return;
+    };
+    let team = insert_team(&db).await;
+    let employee = insert_user(&db, Role::Employee, Some(team.id), "Eve", "Employee").await;
+    let colleague = insert_user(&db, Role::Employee, Some(team.id), "Bob", "Colleague").await;
+    let token = token_for(&employee);
+    let target = format!("/users/{}", colleague.id);
+    let routes = [
+        ("GET", "/users".to_string(), None),
+        ("POST", "/users".to_string(), Some(json!({}))),
+        ("GET", target.clone(), None),
+        (
+            "PATCH",
+            target.clone(),
+            Some(json!({ "first_name": "Hacked" })),
+        ),
+        ("DELETE", target, None),
+    ];
+
+    for (method, uri, body) in routes {
+        let (status, json) = call(&db, method, &uri, Some(&token), body).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{method} {uri}");
+        assert_eq!(json["error"]["code"], "forbidden", "{method} {uri}");
+    }
+
+    let unchanged = user::Entity::find_by_id(colleague.id)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(unchanged.first_name, "Bob");
+    assert!(unchanged.is_active);
 }
 
 #[tokio::test]
