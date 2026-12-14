@@ -3,8 +3,10 @@ import { listTeams, listUsers } from './endpoints.ts'
 import type { TeamRef } from '../../types/api.ts'
 
 // Équipes proposées dans les listes déroulantes (filtres, création d'utilisateur, rapports).
-// Tant que le backend ne sert pas GET /teams, on les déduit des utilisateurs (GET /users) :
-// la création d'un compte reste possible, mais une équipe sans membre n'apparaît pas.
+// Repli si GET /teams répond not_implemented : on les déduit des utilisateurs (GET /users).
+// La création d'un compte reste possible, mais une équipe sans membre n'apparaît pas.
+// En attendant la vraie route, le backend sert des équipes d'exemple (backend/src/placeholder.rs),
+// qui n'existent en base qu'après le seed de dev.
 export async function loadTeamRefs(signal?: AbortSignal): Promise<TeamRef[]> {
   try {
     const teams = await listTeams(signal)

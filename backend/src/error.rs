@@ -21,6 +21,8 @@ pub enum ApiError {
     /// Authenticated, but the role does not allow this route.
     Forbidden,
     Internal,
+    /// Route or variant of a route that the backend does not serve yet.
+    NotImplemented,
     ValidationFailed(HashMap<String, String>),
 }
 
@@ -84,6 +86,12 @@ impl IntoResponse for ApiError {
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
                 "Internal server error",
+                None,
+            ),
+            ApiError::NotImplemented => (
+                StatusCode::NOT_IMPLEMENTED,
+                "not_implemented",
+                "Not implemented yet",
                 None,
             ),
             ApiError::ValidationFailed(fields) => (
@@ -150,6 +158,11 @@ mod tests {
                 ApiError::Internal,
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
+            ),
+            (
+                ApiError::NotImplemented,
+                StatusCode::NOT_IMPLEMENTED,
+                "not_implemented",
             ),
             (
                 ApiError::ValidationFailed(HashMap::from([(

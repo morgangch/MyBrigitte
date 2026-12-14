@@ -4,6 +4,7 @@ pub mod entity;
 pub mod error;
 pub mod handlers;
 pub mod models;
+pub mod placeholder;
 pub mod routes;
 pub mod services;
 pub mod state;
