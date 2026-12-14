@@ -1,4 +1,4 @@
-import type { SubmitEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { Button, Drawer, Input, Select } from '../ui'
 import type { NewTeam, Team, User } from '../../types/api.ts'
 import './AddTeamDrawer.css'
@@ -12,10 +12,11 @@ type AddTeamDrawerProps = {
   teams: Team[]
   managers: User[]
   onClose: () => void
-  onCreate: (newTeam: NewTeam) => boolean
+  onCreate: (newTeam: NewTeam) => Promise<boolean>
 }
 
 export default function AddTeamDrawer({ open, teams, managers, onClose, onCreate }: AddTeamDrawerProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const parentOptions = [
     { value: '', label: 'Choisir une équipe parente' },
     ...teams.map((team) => ({ value: team.id, label: team.name })),
@@ -29,18 +30,20 @@ export default function AddTeamDrawer({ open, teams, managers, onClose, onCreate
     })),
   ]
 
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
     const formData = new FormData(form)
 
     const managerId = readText(formData, 'manager_id')
-    const isCreated = onCreate({
+    setIsSubmitting(true)
+    const isCreated = await onCreate({
       name: readText(formData, 'name'),
       description: readText(formData, 'description') || null,
       parent_team_id: readText(formData, 'parent_team_id'),
       member_ids: managerId ? [managerId] : [],
     })
+    setIsSubmitting(false)
 
     if (isCreated) {
       form.reset()
@@ -75,7 +78,9 @@ export default function AddTeamDrawer({ open, teams, managers, onClose, onCreate
         </div>
         <div className="drawer-footer">
           <Button onClick={onClose}>Annuler</Button>
-          <Button type="submit" variant="primary">Créer l'équipe</Button>
+          <Button type="submit" variant="primary" disabled={isSubmitting}>
+            {isSubmitting ? 'Création…' : "Créer l'équipe"}
+          </Button>
         </div>
       </form>
     </Drawer>

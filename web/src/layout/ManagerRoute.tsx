@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router'
-import { ME } from '../lib/fakeData.ts'
+import { useMe } from '../lib/auth/AuthContext.ts'
 
 export default function ManagerRoute() {
-  return ME.role === 'manager' ? <Outlet /> : <Navigate to="/" replace />
+  const me = useMe()
+  return me.role === 'manager' ? <Outlet /> : <Navigate to="/" replace />
 }
