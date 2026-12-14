@@ -12,18 +12,16 @@ The [web/](../../web/) client uses React/Vite and demonstration data;
 | [all_checks.yml](all_checks.yml) | Runs repository validation and every component check on pull requests, manual runs, or calls from the release workflow. |
 | [repository_validation.yml](repository_validation.yml) | Validates the Cargo workspace and required files; initialized clients must have Bun lockfiles. |
 | [backend_code_quality.yml](backend_code_quality.yml) | Runs rustfmt and Clippy with warnings treated as errors. |
-| [backend_build_test.yml](backend_build_test.yml) | Builds and tests the Rust workspace with the committed lockfile. |
-| [web_code_quality.yml](web_code_quality.yml) | Runs available lint, format:check, and typecheck scripts. |
-| [web_build_test.yml](web_build_test.yml) | Runs available test and build scripts. |
+| [backend_build_test.yml](backend_build_test.yml) | Runs unit tests on dev PRs; elsewhere runs the whole suite once, under LLVM coverage. |
+| [web.yml](web.yml) | Installs the web client once, then runs lint, typecheck and the axe-core checks on the production build. |
 | [mobile_code_quality.yml](mobile_code_quality.yml) | Runs available React Native lint, format:check, and typecheck scripts. |
 | [mobile_build_test.yml](mobile_build_test.yml) | Runs available test and build scripts; builds a debug APK when the Android Gradle wrapper exists. |
-| [release.yml](release.yml) | Verifies tag ancestry, publishes channel-specific runtime images to GHCR, and creates digest-based GitHub Releases. |
+| [release.yml](release.yml) | Verifies tag ancestry, builds the runtime images once, and tags them for release when checks and smoke test pass. |
 | [mirror.yml](mirror.yml) | Mirrors the repository after a successful release build or on manual runs, using MIRROR_URL and SSH_PRIVATE_KEY. |
 
-Client workflows report placeholders and skip client commands until a package.json
+Mobile workflows report a placeholder and skip client commands until a package.json
 exists. Once initialized, bun ci requires a committed bun.lock. Available
-scripts must fail on errors, and test scripts must run once and exit. Missing
-scripts are skipped; no client checks are claimed for unimplemented clients.
+scripts must fail on errors, and test scripts must run once and exit.
 Strict validation requires both clients to be initialized. The quality gate requires
 every job required by the selected profile to succeed; only planned skips pass.
 
@@ -82,9 +80,11 @@ commit SHA. Stable prod and dev packages each receive their own `latest` alias;
 production release candidates do not advance `latest`.
 
 Hosted dev images are optimized runtime images built from dev code, not the
-local Vite/Cargo hot-reload images. Both channels pass the full checks and Docker
-smoke test before the three image builds are pushed. There is no skip-publication
-path that can produce a successful release with missing images.
+local Vite/Cargo hot-reload images. The full checks, the Docker smoke test and the
+three image builds run in parallel. Images are pushed under their commit tag only;
+the `publish` job adds the version and `latest` tags to those same digests
+(`docker buildx imagetools create`, no rebuild) once all three succeeded. A failed
+release therefore leaves only `sha-<commit>` tags, which nothing deploys.
 
 GitHub Releases on tags contain `release-images.json`, with the three published
 GHCR digests and deployment commands; binary/frontend tarballs are no longer the
@@ -112,18 +112,17 @@ GitHub Actions weekly, grouping version updates by ecosystem and targeting `dev`
 GitHub reads its configuration from the default branch, so promote the config to
 `main` to activate this policy. Security results join Quality Gate Decision.
 
-`coverage.yml` runs backend tests under LLVM instrumentation and uploads LCOV,
+Full backend runs execute the test suite under LLVM instrumentation and upload LCOV,
 HTML and a percentage summary. Coverage joins the quality gate but has no arbitrary
 percentage threshold while business endpoints remain under construction. The
 additional jobs require a real GitHub run; local YAML validation is not a remote
 success certificate. Mirroring summary
 shell quoting is corrected without changing its target or credentials.
 
-`web_accessibility.yml` builds the web client, serves it with `vite preview` and
-runs axe-core through Playwright on every route of `web/src/App.tsx`, on desktop
-and mobile viewports. Any WCAG 2.1 A/AA violation fails the job, which joins the
-Quality Gate whenever web checks run. The HTML report is uploaded as the
-`web-accessibility-report` artifact. Run it locally with `bun run test:a11y` in
+`web.yml` builds the web client, serves it with `vite preview` and runs axe-core
+through Playwright on every route of `web/src/App.tsx`, on desktop and mobile
+viewports. Any WCAG 2.1 A/AA violation fails the job, whenever web checks run.
+On failure, the HTML report is uploaded as the `web-accessibility-report` artifact. Run it locally with `bun run test:a11y` in
 `web/` (first time: `bunx playwright install chromium`).
 
 ## Local checks
