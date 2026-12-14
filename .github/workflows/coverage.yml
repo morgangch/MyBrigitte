@@ -21,7 +21,7 @@ jobs:
           prefix-key: v1-workspace
           cache-workspace-crates: true
           workspaces: ". -> target/llvm-cov-target"
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-llvm-cov
       - name: Run backend tests and generate coverage
