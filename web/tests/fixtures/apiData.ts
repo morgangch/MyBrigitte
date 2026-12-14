@@ -1,4 +1,4 @@
-// TODO(clock-api) : fausses réponses de l'API, une constante par route, à remplacer par les vrais appels.
+// Réponses d'API factices pour les tests Playwright (tests/fixtures/mockApi.ts), une constante par route.
 import type {
   Alert,
   DayStats,
@@ -16,7 +16,7 @@ import type {
   WeekStats,
   WorkPolicy,
   WorkSession,
-} from '../types/api.ts'
+} from '../../src/types/api.ts'
 
 function _dayAt(daysAgo: number, hours: number, minutes: number) {
   const date = new Date()

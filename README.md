@@ -70,8 +70,8 @@ BuildKit cache mounts: a source edit recompiles only the workspace crates.
 ## Disposable development fixtures
 
 The dev override adds a one-shot `seed` service after migrations and before the
-backend. It imports [web/src/lib/fakeData.ts](web/src/lib/fakeData.ts) directly at
-execution time, with `TZ=Europe/Paris`, and inserts 9 users (including Léa), 5
+backend. It imports [web/tests/fixtures/apiData.ts](web/tests/fixtures/apiData.ts) (the
+same data the web tests use as mocked API responses) directly at execution time, with `TZ=Europe/Paris`, and inserts 9 users (including Léa), 5
 teams, 8 memberships, Léa's work policy, 5 schedule days and 7 work sessions.
 Text IDs such as `user-1` are converted into stable UUIDs using
 `md5('mybrigitte-dev:user-1')::uuid`.
@@ -90,12 +90,14 @@ Dev `POSTGRES_DB` must end in `_dev`: the seed rejects other database names
 before writing. No seed service is present in the default production stack.
 
 The seed runs in one transaction, with an advisory lock and conflict handling
-for replays. Password hashes remain NULL because fakeData contains no passwords;
-no genuine Microsoft OAuth identity is fabricated from its display email.
+for replays. Every seeded account gets the password `DEV_SEED_PASSWORD` from `.env.dev`
+(default `mybrigitte-dev-password`), so you can sign in at http://localhost:5173 with
+`lea.martin@mybrigitte.fr` (manager) or `ines.moreau@mybrigitte.fr` (employee) without
+Microsoft. A replay sets it only on accounts that still have no password; no genuine
+Microsoft OAuth identity is fabricated from its display email.
 Summary/KPI values and `today_status` are derived display values and are not
 inserted into separate tables. The demo RTT day maps to a day with no expected
-work because the schema does not store leave categories. The frontend and demo
-API still need to be connected to the persisted records.
+work because the schema does not store leave categories.
 
 ## Docker production
 
@@ -134,6 +136,8 @@ Only the dedicated Nginx `proxy` service publishes a port, bound to loopback by 
 For hosting, put an HTTPS ingress in front and configure its access restrictions;
 TLS, OAuth and hosted deployment automation are separate work. `WEB_BIND_ADDRESS`
 can change the production bind address. `WEB_PORT` can change either host port.
+The ingress must send `X-Forwarded-For`: the proxy trusts it from the Docker
+gateway (`172.16.0.0/12`), so rate limits apply to each client, not to the ingress.
 Dev and prod use distinct project names, credentials, networks and data volumes,
 so both can run simultaneously. Keep `.env.dev` and `.env` outside Git and
 never reuse production secrets or data in development. Compose isolation on one
@@ -266,7 +270,7 @@ Release CI runs this check before publishing Docker images, including on tags.
 
 ## Development outside Docker
 
-Use Rust 1.99 and Bun 1.4.3. Provide a local PostgreSQL instance. Use
+Use Rust 1.100 and Bun 1.4.5. Provide a local PostgreSQL instance. Use
 [backend/.env.example](backend/.env.example) as a reference and export
 `DATABASE_URL`, `PORT` and `JWT_SECRET` for the host process. Preserve the root
 production `.env`; explicit process environment values take precedence.

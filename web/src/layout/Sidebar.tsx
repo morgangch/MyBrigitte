@@ -1,7 +1,7 @@
 import { ChartColumn, CircleUser, History, LayoutDashboard, LogOut, UserCog, Users } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router'
 import { Avatar, Logo } from '../components/ui'
-import { ME } from '../lib/fakeData.ts'
+import { useAuth, useMe } from '../lib/auth/AuthContext.ts'
 import { ROLE_LABELS } from '../lib/labels.ts'
 import './Sidebar.css'
 
@@ -26,14 +26,16 @@ const MENU = [
   },
 ]
 
-const VISIBLE_MENU = MENU.filter((section) => !section.managerOnly || ME.role === 'manager')
-
 export default function Sidebar() {
   const navigate = useNavigate()
+  const me = useMe()
+  const { logout } = useAuth()
+  const visibleMenu = MENU.filter((section) => !section.managerOnly || me.role === 'manager')
 
-  // TODO(auth-api) : POST /auth/logout (révoque le refresh token), puis oublier l'access token
-  function handleLogout() {
-    navigate('/login')
+  // POST /auth/logout révoque le refresh token ; même si l'appel échoue, la session locale est oubliée
+  async function handleLogout() {
+    await logout().catch(() => {})
+    navigate('/login', { replace: true })
   }
 
   return (
@@ -41,7 +43,7 @@ export default function Sidebar() {
       <NavLink to="/" end className="sidebar-logo">
         <Logo variant="horizontalDark" />
       </NavLink>
-      {VISIBLE_MENU.map((section) => (
+      {visibleMenu.map((section) => (
         <div key={section.title} className="menu-section">
           <p className="menu-title">{section.title}</p>
           <ul className="menu-list">
@@ -64,12 +66,12 @@ export default function Sidebar() {
       {/* Le bouton est à côté du lien, pas dedans : un <button> ne peut pas être dans un <a> */}
       <div className="sidebar-profile">
         <NavLink to="/profile" className="sidebar-profile-link">
-          <Avatar name={`${ME.first_name} ${ME.last_name}`} />
+          <Avatar name={`${me.first_name} ${me.last_name}`} />
           <div className="sidebar-profile-text">
-            <p className="sidebar-profile-name">{`${ME.first_name} ${ME.last_name}`}</p>
+            <p className="sidebar-profile-name">{`${me.first_name} ${me.last_name}`}</p>
             <p className="sidebar-profile-role">
-              {ROLE_LABELS[ME.role]}
-              {ME.team && ` · ${ME.team.name}`}
+              {ROLE_LABELS[me.role]}
+              {me.team && ` · ${me.team.name}`}
             </p>
           </div>
         </NavLink>

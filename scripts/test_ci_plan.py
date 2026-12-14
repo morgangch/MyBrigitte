@@ -78,31 +78,28 @@ class PlanTests(unittest.TestCase):
         for event_name, event in (("pull_request", {"pull_request": {"base": {"ref": "main"}}}), ("workflow_dispatch", {}), ("push", {}), ("workflow_call", {})):
             self.assertTrue(all(value == "true" for value in CI.plan(event_name, event, []).values()))
 
-    def results(self, full=False):
-        outputs = CI.plan("workflow_dispatch", {}, []) if full else CI.plan("pull_request", DEV, ["web/src/App.tsx"])
-        return {"repository_validation": {"result": "success", "outputs": outputs}, "security": {"result": "success"}, "coverage": {"result": "success" if full else "skipped"}, **{f"{client}_{check}": {"result": "success" if full or client == "web" else "skipped"} for client in ("backend", "web", "mobile") for check in ("code_quality", "build_test")}, "web_accessibility": {"result": "success"}}
+    JOBS = {"backend_code_quality": "backend", "backend_build_test": "backend", "web": "web",
+            "mobile_code_quality": "mobile", "mobile_build_test": "mobile"}
+
+    def results(self, paths=("web/src/App.tsx",), full=False):
+        outputs = CI.plan("workflow_dispatch", {}, []) if full else CI.plan("pull_request", DEV, list(paths))
+        jobs = {job: {"result": "success" if outputs[component] == "true" else "skipped"} for job, component in self.JOBS.items()}
+        return {"repository_validation": {"result": "success", "outputs": outputs}, "security": {"result": "success"}, **jobs}
 
     def test_dev_gate_accepts_only_intended_skips(self):
         self.assertTrue(CI.gate(self.results()))
+        self.assertTrue(CI.gate(self.results(["backend/src/main.rs"])))
         for result in ("skipped", "failure", "cancelled"):
             results = self.results()
-            results["web_build_test"]["result"] = result
+            results["web"]["result"] = result
             self.assertFalse(CI.gate(results))
 
-    def test_gate_requires_accessibility_when_web_runs(self):
-        for result in ("skipped", "failure"):
-            results = self.results()
-            results["web_accessibility"]["result"] = result
-            self.assertFalse(CI.gate(results))
-        results = CI.plan("pull_request", DEV, ["backend/src/main.rs"])
-        backend_only = {"repository_validation": {"result": "success", "outputs": results}, "security": {"result": "success"}, "coverage": {"result": "skipped"}, "web_accessibility": {"result": "skipped"}, **{f"{client}_{check}": {"result": "success" if client == "backend" else "skipped"} for client in ("backend", "web", "mobile") for check in ("code_quality", "build_test")}}
-        self.assertTrue(CI.gate(backend_only))
-
-    def test_full_gate_rejects_skipped_coverage(self):
-        results = self.results(full=True)
-        self.assertTrue(CI.gate(results))
-        results["coverage"]["result"] = "skipped"
-        self.assertFalse(CI.gate(results))
+    def test_full_gate_rejects_any_skipped_component(self):
+        self.assertTrue(CI.gate(self.results(full=True)))
+        for job in self.JOBS:
+            results = self.results(full=True)
+            results[job]["result"] = "skipped"
+            self.assertFalse(CI.gate(results), job)
 
     def test_missing_plan_failed_validation_or_failed_audit_blocks(self):
         for job in ("security", "repository_validation"):

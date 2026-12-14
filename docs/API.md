@@ -1,6 +1,8 @@
 # MyBrigitte : contrat d'API
 
-Contrat **cible** (routes pas encore implémentées). À garder aligné avec [`web/src/types/api.ts`](../web/src/types/api.ts) et [`fakeData.ts`](../web/src/lib/fakeData.ts).
+Contrat **cible** (routes pas encore implémentées). À garder aligné avec [`web/src/types/api.ts`](../web/src/types/api.ts) et [`apiData.ts`](../web/tests/fixtures/apiData.ts) (réponses factices des tests web et du seed de dev).
+
+Le front appelle chaque route avec le préfixe `/api` (`web/src/lib/api/endpoints.ts`), sur sa propre origine : le proxy nginx (Docker) ou celui de Vite (`bun run dev`) retire le préfixe avant le backend. Pas de requête cross-origin, donc pas de CORS à configurer, et le cookie du refresh token (`Path=/api/auth`) est envoyé. Tant qu'une route n'existe pas côté backend, la page concernée affiche « fonctionnalité pas encore disponible ».
 
 Principe : les **entités** (utilisateur, équipe, contrat, pointage) ne contiennent que des faits stables. Tout ce qui dépend d'une période (heures, retards, ponctualité) passe par **`/stats`**, avec un seul type `Stats` quel que soit le périmètre. La présence du jour passe par **`/presence`**.
 
@@ -12,6 +14,7 @@ Principe : les **entités** (utilisateur, équipe, contrat, pointage) ne contien
 - `worked_minutes` = somme des sessions **fermées** (`end_time` non null). Une session ouverte n'est pas comptée : le front ajoute lui-même le temps en cours.
 - Une session est attribuée au **jour de son début** (heure de Paris), même si elle se termine après minuit.
 - L'`email` d'un utilisateur est l'adresse de son compte Microsoft. La 1re connexion se fait par Microsoft : le compte est relié par email, puis par `issuer` + `subject` (`oauth_identities`), uniquement pour le tenant de l'entreprise.
+Choix assumé : Microsoft déconseille `email` / `preferred_username` pour identifier un compte (non garantis vérifiés, modifiables par un admin du tenant : faille « nOAuth »). Le risque est limité car seul notre tenant est accepté et la liaison n'a lieu qu'à la 1re connexion.
 
 ### Listes
 
@@ -37,7 +40,7 @@ ApiError = { error: { code: string, message: string, fields?: Record<string, str
 | `code` | Statut | Quand |
 |---|---|---|
 | `validation_failed` | 400 | Un ou plusieurs champs invalides (détail dans `fields`) |
-| `invalid_credentials` | 401 | Email ou mot de passe faux |
+| `invalid_credentials` | 401 | Email ou mot de passe faux, ou compte bloqué 15 min après 5 échecs (même réponse, pour ne pas révéler qu'un compte existe) |
 | `unauthenticated` | 401 | Token absent ou expiré |
 | `forbidden` | 403 | Route réservée aux managers |
 | `not_found` | 404 | Ressource inexistante ou hors périmètre |
@@ -74,7 +77,7 @@ UserRef = { id: uuid, first_name: string, last_name: string }
 | POST | `/auth/refresh` | cookie | `TokenResponse` |
 | POST | `/auth/logout` | cookie | `204` |
 | GET | `/auth/microsoft` | — | `302` vers Microsoft |
-| GET | `/auth/microsoft/callback` | — | `302` vers le front + cookie refresh |
+| GET | `/auth/microsoft/callback` | — | `302` vers `/` + cookie refresh · échec : `302` vers `/login?error=<code>` (`microsoft_cancelled` = annulé par l'utilisateur, `microsoft_invalid_state`, `microsoft_failed`, `microsoft_unknown_account`)
 | **Moi** ||||
 | GET | `/me` | — | `Me` |
 | PATCH | `/me` | `UpdateMe` | `Me` |
