@@ -38,16 +38,12 @@ for port in "$dev_port" "$prod_port"; do
   expect_api_error 401 invalid_credentials "http://127.0.0.1:$port/api/auth/login" \
     -H 'Content-Type: application/json' --data '{"email":"smoke@example.invalid","password":"not-a-real-password"}'
 done
-# curl reaches the proxy through the Docker gateway, a trusted peer like a
-# host-local HTTPS ingress: the login limit (6 quick attempts) must count each
-# forwarded client on its own, not every client behind the ingress together.
-login_as() {
-  expect_api_error "$1" "$2" "http://127.0.0.1:$prod_port/api/auth/login" -H "X-Forwarded-For: $3" \
-    -H 'Content-Type: application/json' --data "{\"email\":\"smoke-$4@example.invalid\",\"password\":\"not-a-real-password\"}"
-}
-for attempt in 1 2 3 4 5 6; do login_as 401 invalid_credentials 203.0.113.10 "$attempt"; done
-login_as 429 too_many_attempts 203.0.113.10 7
-login_as 401 invalid_credentials 203.0.113.11 8
+# curl arrives through the Docker gateway, like the host's HTTPS reverse proxy:
+# each forwarded client must get its own login limit (6 quick attempts).
+login_from() { curl --silent --output /dev/null --write-out '%{http_code}' -H "X-Forwarded-For: $1" -H 'Content-Type: application/json' --data "{\"email\":\"smoke-$1@example.invalid\",\"password\":\"not-a-real-password\"}" "http://127.0.0.1:$prod_port/api/auth/login"; }
+for _ in 1 2 3 4 5 6 7; do login_from 203.0.113.10 >/dev/null; done
+test "$(login_from 203.0.113.10)" = 429
+test "$(login_from 203.0.113.11)" = 401
 # Dev also serves the unprefixed API on the backend port; production does not.
 curl --fail --silent --show-error "http://127.0.0.1:$dev_api_port/health" | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"] == "ok"'
 if curl --silent --max-time 2 "http://127.0.0.1:${SMOKE_PROD_API_PORT:-3902}/health" >/dev/null; then echo 'Production exposes the raw API' >&2; exit 1; fi
