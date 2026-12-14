@@ -100,6 +100,8 @@ async fn sign_in(
 }
 
 fn failed(error: String) -> &'static str {
-    eprintln!("Microsoft sign-in failed: {error}");
+    // `error` can hold the callback's `?error=` value or Microsoft's response body:
+    // Debug formatting escapes line breaks, so a caller cannot forge log lines.
+    eprintln!("Microsoft sign-in failed: {error:?}");
     "microsoft_failed"
 }
