@@ -53,7 +53,7 @@ runs actionlint and the Python tests; dependency audits always run. A skipped,
 failed or cancelled required job cannot produce a green gate.
 
 Runners are pinned to Ubuntu 24.04 rather than following ubuntu-latest migrations.
-Rust 1.99.0 keeps cache keys stable and matches the Docker toolchain. Rust caches
+Rust 1.100.1 keeps cache keys stable and matches the Docker toolchain. Rust caches
 include workspace artifacts and remain separate for build/tests, Clippy and LLVM
 coverage. The new prefix starts caches that retain workspace artifacts. Cargo
 fingerprints invalidate changed source; Cargo.lock/compiler versions contribute
