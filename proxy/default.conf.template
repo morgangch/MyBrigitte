@@ -3,6 +3,15 @@ map $http_upgrade $connection_upgrade {
     '' close;
 }
 
+# real-ip.sh makes $remote_addr the real client behind a trusted ingress: the
+# backend gets that one address as X-Real-IP / X-Forwarded-For, never a chain
+# the client could forge. The scheme comes from the ingress only (Nginx serves HTTP).
+map "$from_trusted_proxy:$http_x_forwarded_proto" $forwarded_proto {
+    default $scheme;
+    '1:https' https;
+    '1:http' http;
+}
+
 limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
 # Credential stuffing (AU7/F4): 5 attempts/minute per IP on the login route,
 # on top of the global limit.
@@ -44,8 +53,8 @@ server {
         proxy_pass http://$backend;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
     }
     location /api/ {
         limit_req zone=api_limit burst=20 nodelay;
@@ -55,8 +64,8 @@ server {
         proxy_pass http://$backend;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
     }
     location / {
         set $web ${WEB_UPSTREAM};
@@ -66,8 +75,8 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
         proxy_read_timeout 3600s;
     }
 }
