@@ -136,6 +136,8 @@ Only the dedicated Nginx `proxy` service publishes a port, bound to loopback by 
 For hosting, put an HTTPS ingress in front and configure its access restrictions;
 TLS, OAuth and hosted deployment automation are separate work. `WEB_BIND_ADDRESS`
 can change the production bind address. `WEB_PORT` can change either host port.
+The ingress must send `X-Forwarded-For`: the proxy trusts it from the Docker
+gateway (`172.16.0.0/12`), so rate limits apply to each client, not to the ingress.
 Dev and prod use distinct project names, credentials, networks and data volumes,
 so both can run simultaneously. Keep `.env.dev` and `.env` outside Git and
 never reuse production secrets or data in development. Compose isolation on one
