@@ -31,6 +31,8 @@ services:
       PGUSER: ${POSTGRES_USER:?Set POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB:?Set POSTGRES_DB}
+      # Password of every seeded account (12+ characters); empty uses the seed's default.
+      DEV_SEED_PASSWORD: ${DEV_SEED_PASSWORD:-}
     networks: [database]
     depends_on:
       migrate:

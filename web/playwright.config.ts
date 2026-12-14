@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 const PORT = 4173
 
 // Accessibility checks run against the production build served by `vite preview`.
-// The web client still reads fake data, so no backend is needed.
+// Each test mocks the /api routes (tests/fixtures/mockApi.ts), so no backend is needed.
 export default defineConfig({
   testDir: 'tests',
   forbidOnly: !!process.env.CI,

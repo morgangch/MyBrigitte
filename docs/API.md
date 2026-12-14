@@ -1,6 +1,8 @@
 # MyBrigitte : contrat d'API
 
-Contrat **cible** (routes pas encore implémentées). À garder aligné avec [`web/src/types/api.ts`](../web/src/types/api.ts) et [`fakeData.ts`](../web/src/lib/fakeData.ts).
+Contrat **cible** (routes pas encore implémentées). À garder aligné avec [`web/src/types/api.ts`](../web/src/types/api.ts) et [`apiData.ts`](../web/tests/fixtures/apiData.ts) (réponses factices des tests web et du seed de dev).
+
+Le front appelle chaque route avec le préfixe `/api` (`web/src/lib/api/endpoints.ts`), sur sa propre origine : le proxy nginx (Docker) ou celui de Vite (`bun run dev`) retire le préfixe avant le backend. Pas de requête cross-origin, donc pas de CORS à configurer, et le cookie du refresh token (`Path=/api/auth`) est envoyé. Tant qu'une route n'existe pas côté backend, la page concernée affiche « fonctionnalité pas encore disponible ».
 
 Principe : les **entités** (utilisateur, équipe, contrat, pointage) ne contiennent que des faits stables. Tout ce qui dépend d'une période (heures, retards, ponctualité) passe par **`/stats`**, avec un seul type `Stats` quel que soit le périmètre. La présence du jour passe par **`/presence`**.
 

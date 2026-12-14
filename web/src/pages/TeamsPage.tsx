@@ -1,17 +1,17 @@
-import { useCallback, useState, type ComponentProps } from 'react'
+import { useCallback, useMemo, useState, type ComponentProps } from 'react'
 import { Plus, Search } from 'lucide-react'
 import PageLayout from '../layout/PageLayout.tsx'
+import ApiFeedback from '../components/shared/ApiFeedback.tsx'
 import PeriodPicker from '../components/shared/PeriodPicker.tsx'
 import AddTeamDrawer from '../components/teams/AddTeamDrawer.tsx'
 import TeamsTable from '../components/teams/TeamsTable.tsx'
 import { Button, Card, Input, Toast } from '../components/ui'
-import { TEAM_STATS, TEAMS, USERS } from '../lib/fakeData.ts'
-import { startOfWeek } from '../lib/time.ts'
-import type { NewTeam, Team, UserRef } from '../types/api.ts'
+import useApi from '../hooks/useApi.ts'
+import { createTeam, getTeamStats, listTeams, listUsers } from '../lib/api/endpoints.ts'
+import { errorMessage } from '../lib/api/messages.ts'
+import { addDays, startOfWeek, toDateKey } from '../lib/time.ts'
+import type { NewTeam, Stats, TeamStats, User } from '../types/api.ts'
 import './TeamsPage.css'
-
-const MANAGERS = USERS.items.filter((user) => user.role === 'manager')
-const STATS_BY_TEAM = new Map(TEAM_STATS.map((teamStats) => [teamStats.team.id, teamStats.stats]))
 
 type ToastState = {
   id: number
@@ -19,67 +19,70 @@ type ToastState = {
   tone: ComponentProps<typeof Toast>['tone']
 }
 
-function withoutMember(team: Team, userId: string): Team {
-  if (!team.member_preview.some((member) => member.id === userId)) return team
-  return {
-    ...team,
-    member_count: team.member_count - 1,
-    managers: team.managers.filter((manager) => manager.id !== userId),
-    member_preview: team.member_preview.filter((member) => member.id !== userId),
+// Compléments du tableau : en cas d'échec, colonnes vides et liste de managers vide.
+async function loadTeamStats(from: string, to: string, signal: AbortSignal): Promise<TeamStats[]> {
+  try {
+    return await getTeamStats({ from, to }, signal)
+  } catch {
+    return []
+  }
+}
+
+async function loadManagers(signal: AbortSignal): Promise<User[]> {
+  try {
+    return (await listUsers({ role: 'manager' }, signal)).items
+  } catch {
+    return []
   }
 }
 
 export default function TeamsPage() {
-  const [teams, setTeams] = useState(TEAMS.items)
   const [search, setSearch] = useState('')
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
   const [isAddTeamOpen, setIsAddTeamOpen] = useState(false)
   const [toast, setToast] = useState<ToastState | null>(null)
 
+  const from = toDateKey(weekStart)
+  const to = toDateKey(addDays(weekStart, 6))
+
+  const teams = useApi((signal) => listTeams(signal))
+  const teamStats = useApi((signal) => loadTeamStats(from, to, signal), `${from}|${to}`)
+  const managers = useApi(loadManagers)
+
   const closeToast = useCallback(() => setToast(null), [])
 
+  const statsByTeam = useMemo(
+    () => new Map<string, Stats>((teamStats.data ?? []).map((item) => [item.team.id, item.stats])),
+    [teamStats.data],
+  )
+
+  const teamItems = teams.data?.items ?? []
   const normalizedSearch = search.trim().toLowerCase()
-  const filteredTeams = teams.filter((team) =>
+  const filteredTeams = teamItems.filter((team) =>
     `${team.name} ${team.description ?? ''}`.toLowerCase().includes(normalizedSearch),
   )
-  const memberCount = teams.reduce((total, team) => total + team.member_count, 0)
+  const memberCount = teamItems.reduce((total, team) => total + team.member_count, 0)
 
-  const handleCreateTeam = (newTeam: NewTeam) => {
-    const nameTaken = teams.some((team) => team.name.toLowerCase() === newTeam.name.toLowerCase())
-    if (nameTaken) {
-      setToast({ id: Date.now(), message: 'Une équipe porte déjà ce nom.', tone: 'danger' })
+  const handleCreateTeam = async (newTeam: NewTeam) => {
+    try {
+      await createTeam(newTeam)
+      setToast({ id: Date.now(), message: `Équipe ${newTeam.name} créée.`, tone: 'success' })
+      teams.reload()
+      teamStats.reload()
+      managers.reload()
+      return true
+    } catch (error) {
+      setToast({ id: Date.now(), message: errorMessage(error, "L'équipe n'a pas pu être créée."), tone: 'danger' })
       return false
     }
-
-    const members: UserRef[] = USERS.items
-      .filter((user) => newTeam.member_ids.includes(user.id))
-      .map((user) => ({ id: user.id, first_name: user.first_name, last_name: user.last_name }))
-    const parent = teams.find((team) => team.id === newTeam.parent_team_id)
-
-    const createdTeam: Team = {
-      id: crypto.randomUUID(),
-      name: newTeam.name,
-      description: newTeam.description,
-      parent: parent ? { id: parent.id, name: parent.name } : null,
-      managers: members.filter((member) => MANAGERS.some((manager) => manager.id === member.id)),
-      member_count: members.length,
-      member_preview: members,
-    }
-
-    setTeams((currentTeams) => [
-      ...currentTeams.map((team) => members.reduce((result, member) => withoutMember(result, member.id), team)),
-      createdTeam,
-    ])
-    setToast({ id: Date.now(), message: `Équipe ${newTeam.name} créée.`, tone: 'success' })
-    return true
   }
 
   return (
     <PageLayout
       title="Équipes"
-      subtitle={`${teams.length} équipes · ${memberCount} membres`}
+      subtitle={teams.data ? `${teams.data.total} équipes · ${memberCount} membres` : undefined}
       actions={
-        <Button variant="primary" onClick={() => setIsAddTeamOpen(true)}>
+        <Button variant="primary" onClick={() => setIsAddTeamOpen(true)} disabled={!teams.data}>
           <Plus size={16} />
           Créer une équipe
         </Button>
@@ -97,13 +100,17 @@ export default function TeamsPage() {
           />
           <PeriodPicker start={weekStart} onChange={setWeekStart} />
         </div>
-        <TeamsTable teams={filteredTeams} statsByTeam={STATS_BY_TEAM} totalCount={teams.length} />
+        {teams.data ? (
+          <TeamsTable teams={filteredTeams} statsByTeam={statsByTeam} totalCount={teams.data.total} />
+        ) : (
+          <ApiFeedback error={teams.error} onRetry={teams.reload} />
+        )}
       </Card>
 
       <AddTeamDrawer
         open={isAddTeamOpen}
-        teams={teams}
-        managers={MANAGERS}
+        teams={teamItems}
+        managers={managers.data ?? []}
         onClose={() => setIsAddTeamOpen(false)}
         onCreate={handleCreateTeam}
       />

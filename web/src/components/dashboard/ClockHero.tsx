@@ -12,9 +12,10 @@ function pad(value: number) {
 type ClockHeroProps = {
   currentSession: WorkSession | undefined
   onClock: () => void
+  disabled?: boolean
 }
 
-export default function ClockHero({ currentSession, onClock }: ClockHeroProps) {
+export default function ClockHero({ currentSession, onClock, disabled = false }: ClockHeroProps) {
   const now = useNow()
   const isClockedIn = currentSession !== undefined
   const { hours, minutes, seconds } = splitDuration(isClockedIn ? elapsedSeconds(currentSession.start_time, now) : 0)
@@ -35,7 +36,7 @@ export default function ClockHero({ currentSession, onClock }: ClockHeroProps) {
         </p>
       </div>
 
-      <Button variant="primary" onClick={onClock} className="clock-button">
+      <Button variant="primary" onClick={onClock} className="clock-button" disabled={disabled}>
         {isClockedIn ? <Square size={32} /> : <Play size={32} />}
         {isClockedIn ? 'Pointer mon départ' : 'Pointer mon arrivée'}
       </Button>

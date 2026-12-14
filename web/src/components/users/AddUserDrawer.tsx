@@ -1,15 +1,9 @@
 import { useState, type SubmitEvent } from 'react'
 import { Button, Drawer, Input, SegmentedControl, Select } from '../ui'
-import { TEAMS } from '../../lib/fakeData.ts'
 import { ROLE_LABELS, WORK_POLICY_MODE_LABELS } from '../../lib/labels.ts'
 import { timeToMinutes, toDateKey } from '../../lib/time.ts'
-import type { NewUser, NewWorkPolicy, Role, WorkPolicyMode } from '../../types/api.ts'
+import type { NewUser, NewWorkPolicy, Role, TeamRef, WorkPolicyMode } from '../../types/api.ts'
 import './AddUserDrawer.css'
-
-const TEAM_OPTIONS = [
-  { value: '', label: 'Choisir une équipe' },
-  ...TEAMS.items.map((team) => ({ value: team.id, label: team.name })),
-]
 
 const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))
 
@@ -42,17 +36,23 @@ function readText(formData: FormData, name: string) {
 
 type AddUserDrawerProps = {
   open: boolean
+  teams: TeamRef[]
   onClose: () => void
-  onCreate: (newUser: NewUser) => boolean
+  onCreate: (newUser: NewUser) => Promise<boolean>
 }
 
-export default function AddUserDrawer({ open, onClose, onCreate }: AddUserDrawerProps) {
+export default function AddUserDrawer({ open, teams, onClose, onCreate }: AddUserDrawerProps) {
   const [role, setRole] = useState<Role>(DEFAULT_ROLE)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const teamOptions = [
+    { value: '', label: 'Choisir une équipe' },
+    ...teams.map((team) => ({ value: team.id, label: team.name })),
+  ]
   const [mode, setMode] = useState<WorkPolicyMode>(DEFAULT_MODE)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [today] = useState(() => toDateKey(new Date()))
 
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
     const formData = new FormData(form)
@@ -88,7 +88,8 @@ export default function AddUserDrawer({ open, onClose, onCreate }: AddUserDrawer
       }
     }
 
-    const isCreated = onCreate({
+    setIsSubmitting(true)
+    const isCreated = await onCreate({
       first_name: readText(formData, 'first_name'),
       last_name: readText(formData, 'last_name'),
       email: readText(formData, 'email'),
@@ -97,6 +98,7 @@ export default function AddUserDrawer({ open, onClose, onCreate }: AddUserDrawer
       role,
       work_policy: workPolicy,
     })
+    setIsSubmitting(false)
 
     if (isCreated) {
       form.reset()
@@ -147,7 +149,7 @@ export default function AddUserDrawer({ open, onClose, onCreate }: AddUserDrawer
           <Select
             label={role === 'manager' ? 'Équipe gérée' : 'Équipe'}
             name="team_id"
-            options={TEAM_OPTIONS}
+            options={teamOptions}
             required
           />
 
@@ -199,7 +201,9 @@ export default function AddUserDrawer({ open, onClose, onCreate }: AddUserDrawer
         </div>
         <div className="drawer-footer">
           <Button onClick={onClose}>Annuler</Button>
-          <Button type="submit" variant="primary">Créer le compte</Button>
+          <Button type="submit" variant="primary" disabled={isSubmitting}>
+            {isSubmitting ? 'Création…' : 'Créer le compte'}
+          </Button>
         </div>
       </form>
     </Drawer>

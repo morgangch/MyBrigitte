@@ -1,14 +1,9 @@
 import { RotateCcw, Search } from 'lucide-react'
 import { Button, Input, Select } from '../ui'
-import { TEAMS } from '../../lib/fakeData.ts'
 import { PRESENCE_STATUS_LABELS } from '../../lib/labels.ts'
 import { EMPTY_FILTERS, hasActiveFilters, type UserFilters } from '../../lib/userFilters.ts'
+import type { TeamRef } from '../../types/api.ts'
 import './UsersFilters.css'
-
-const TEAM_OPTIONS = [
-  { value: '', label: 'Toutes les équipes' },
-  ...TEAMS.items.map((team) => ({ value: team.id, label: team.name })),
-]
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Tous les états' },
@@ -17,10 +12,16 @@ const STATUS_OPTIONS = [
 
 type UsersFiltersProps = {
   filters: UserFilters
+  teams: TeamRef[]
   onChange: (filters: UserFilters) => void
 }
 
-export default function UsersFilters({ filters, onChange }: UsersFiltersProps) {
+export default function UsersFilters({ filters, teams, onChange }: UsersFiltersProps) {
+  const teamOptions = [
+    { value: '', label: 'Toutes les équipes' },
+    ...teams.map((team) => ({ value: team.id, label: team.name })),
+  ]
+
   return (
     <div className="users-filters">
       <Input
@@ -33,7 +34,7 @@ export default function UsersFilters({ filters, onChange }: UsersFiltersProps) {
       />
       <Select
         aria-label="Filtrer par équipe"
-        options={TEAM_OPTIONS}
+        options={teamOptions}
         value={filters.teamId}
         onChange={(event) => onChange({ ...filters, teamId: event.target.value })}
       />

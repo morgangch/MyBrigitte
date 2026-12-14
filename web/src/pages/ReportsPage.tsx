@@ -1,28 +1,25 @@
 import { useCallback, useState, type ComponentProps } from 'react'
 import { Download } from 'lucide-react'
 import PageLayout from '../layout/PageLayout.tsx'
+import ApiFeedback from '../components/shared/ApiFeedback.tsx'
 import PeriodPicker from '../components/shared/PeriodPicker.tsx'
 import ComplianceAlerts from '../components/reports/ComplianceAlerts.tsx'
 import PunctualityByTeam from '../components/reports/PunctualityByTeam.tsx'
 import ReportKpis from '../components/reports/ReportKpis.tsx'
 import WeeklyHoursChart from '../components/reports/WeeklyHoursChart.tsx'
 import { Button, Card, Select, Toast } from '../components/ui'
-import { ALERTS, REPORT_STATS, REPORT_WEEKLY_STATS, TEAM_STATS, TEAMS } from '../lib/fakeData.ts'
-import { addDays, addMonths, startOfMonth, toDateKey } from '../lib/time.ts'
+import useApi from '../hooks/useApi.ts'
+import {
+  exportWorkSessions,
+  getStatsComparison,
+  getTeamStats,
+  getWeeklyStats,
+  listAlerts,
+} from '../lib/api/endpoints.ts'
+import { errorMessage } from '../lib/api/messages.ts'
+import { loadTeamRefs } from '../lib/api/teams.ts'
+import { addDays, addMonths, startOfMonth, startOfWeek, toDateKey } from '../lib/time.ts'
 import './ReportsPage.css'
-
-// '' = toutes les équipes (pas de team_id dans la requête)
-const TEAM_OPTIONS = [
-  { value: '', label: 'Toutes les équipes' },
-  ...TEAMS.items.map((team) => ({ value: team.id, label: team.name })),
-]
-
-// L'équipe choisie et ses sous-équipes directes (Direction → toutes les autres)
-function isInScope(scopeTeamId: string, teamId: string | undefined) {
-  if (scopeTeamId === '') return true
-  if (teamId === scopeTeamId) return true
-  return TEAMS.items.some((team) => team.id === teamId && team.parent?.id === scopeTeamId)
-}
 
 type ToastState = {
   id: number
@@ -38,34 +35,40 @@ export default function ReportsPage() {
 
   const closeToast = useCallback(() => setToast(null), [])
 
+  const monthEnd = addDays(addMonths(monthStart, 1), -1)
   const from = toDateKey(monthStart)
-  const to = toDateKey(addDays(addMonths(monthStart, 1), -1))
+  const to = toDateKey(monthEnd)
+  // Semaines entières (lundi → dimanche) qui touchent le mois
+  const weeksFrom = toDateKey(startOfWeek(monthStart))
+  const weeksTo = toDateKey(addDays(startOfWeek(monthEnd), 6))
   // "août" pour "+1,2 % vs août"
   const previousMonthLabel = addMonths(monthStart, -1).toLocaleDateString('fr-FR', { month: 'long' })
+  // '' = tout le périmètre du manager (pas de team_id dans la requête)
+  const scope = { team_id: teamId || undefined }
 
-  // TODO(reports-api) : GET /stats?compare=previous, /stats?group_by=week, /stats?group_by=team et /alerts
-  // avec from, to et team_id. En attendant, seuls les blocs par équipe suivent le filtre.
-  const teamStats = TEAM_STATS.filter((stats) => isInScope(teamId, stats.team.id))
-  const alerts = ALERTS.items.filter((alert) => isInScope(teamId, alert.team?.id))
+  const teams = useApi(loadTeamRefs)
+  const comparison = useApi((signal) => getStatsComparison({ from, to, ...scope }, signal), `${from}|${to}|${teamId}`)
+  const weekly = useApi((signal) => getWeeklyStats({ from: weeksFrom, to: weeksTo, ...scope }, signal), `${weeksFrom}|${weeksTo}|${teamId}`)
+  const teamStats = useApi((signal) => getTeamStats({ from, to, ...scope }, signal), `${from}|${to}|${teamId}`)
+  const alerts = useApi((signal) => listAlerts({ from, to, ...scope }, signal), `${from}|${to}|${teamId}`)
 
-  // TODO(auth-api) : ajouter l'access token quand l'authentification sera branchée
+  const teamOptions = [
+    { value: '', label: 'Toutes les équipes' },
+    ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name })),
+  ]
+
   async function handleExport() {
-    const params = new URLSearchParams({ from, to, format: 'csv' })
-    if (teamId) params.set('team_id', teamId)
-
     setIsExporting(true)
     try {
-      const response = await fetch(`/api/export/work-sessions?${params}`)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-
+      const blob = await exportWorkSessions({ from, to, ...scope })
       // Le navigateur ne télécharge pas tout seul une réponse de fetch : on passe par un lien temporaire
       const link = document.createElement('a')
-      link.href = URL.createObjectURL(await response.blob())
+      link.href = URL.createObjectURL(blob)
       link.download = `rapport-${from}_${to}.csv`
       link.click()
       URL.revokeObjectURL(link.href)
-    } catch {
-      setToast({ id: Date.now(), message: "L'export n'a pas pu être généré.", tone: 'danger' })
+    } catch (error) {
+      setToast({ id: Date.now(), message: errorMessage(error, "L'export n'a pas pu être généré."), tone: 'danger' })
     } finally {
       setIsExporting(false)
     }
@@ -83,18 +86,42 @@ export default function ReportsPage() {
       }
     >
       <Card className="reports-filters">
-        <Select aria-label="Filtrer par équipe" options={TEAM_OPTIONS} value={teamId} onChange={(event) => setTeamId(event.target.value)} />
+        <Select aria-label="Filtrer par équipe" options={teamOptions} value={teamId} onChange={(event) => setTeamId(event.target.value)} />
         <PeriodPicker unit="month" start={monthStart} onChange={setMonthStart} />
       </Card>
 
-      <ReportKpis comparison={REPORT_STATS} previousLabel={previousMonthLabel} />
+      {comparison.data ? (
+        <ReportKpis comparison={comparison.data} previousLabel={previousMonthLabel} />
+      ) : (
+        <Card>
+          <ApiFeedback error={comparison.error} onRetry={comparison.reload} />
+        </Card>
+      )}
 
       <div className="reports-charts">
-        <PunctualityByTeam teams={teamStats} />
-        <WeeklyHoursChart weeks={REPORT_WEEKLY_STATS} />
+        {teamStats.data ? (
+          <PunctualityByTeam teams={teamStats.data} />
+        ) : (
+          <Card title="Ponctualité par équipe">
+            <ApiFeedback error={teamStats.error} onRetry={teamStats.reload} />
+          </Card>
+        )}
+        {weekly.data ? (
+          <WeeklyHoursChart weeks={weekly.data} />
+        ) : (
+          <Card title="Heures moyennes par semaine">
+            <ApiFeedback error={weekly.error} onRetry={weekly.reload} />
+          </Card>
+        )}
       </div>
 
-      <ComplianceAlerts alerts={alerts} total={alerts.length} />
+      {alerts.data ? (
+        <ComplianceAlerts alerts={alerts.data.items} total={alerts.data.total} />
+      ) : (
+        <Card title="Alertes de conformité">
+          <ApiFeedback error={alerts.error} onRetry={alerts.reload} />
+        </Card>
+      )}
 
       {toast && <Toast key={toast.id} message={toast.message} tone={toast.tone} onClose={closeToast} />}
     </PageLayout>
