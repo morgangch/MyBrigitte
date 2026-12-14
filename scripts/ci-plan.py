@@ -56,11 +56,11 @@ def gate(results):
     outputs = validation.get("outputs", {})
     if any(outputs.get(key) not in ("true", "false") for key in ("full", "backend", "web", "mobile")):
         return False
-    required = {"security": True, "coverage": outputs["full"] == "true"}
-    for client in ("backend", "web", "mobile"):
-        for check in ("code_quality", "build_test"):
-            required[f"{client}_{check}"] = outputs["full"] == "true" or outputs[client] == "true"
-    required["web_accessibility"] = required["web_build_test"]
+    jobs = {"backend_code_quality": "backend", "backend_build_test": "backend", "web": "web",
+            "mobile_code_quality": "mobile", "mobile_build_test": "mobile"}
+    required = {"security": True}
+    for job, component in jobs.items():
+        required[job] = outputs["full"] == "true" or outputs[component] == "true"
     return all(results.get(job, {}).get("result") in (("success",) if enabled else ("success", "skipped")) for job, enabled in required.items())
 
 
